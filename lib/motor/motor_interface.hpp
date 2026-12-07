@@ -21,6 +21,7 @@ struct MotorData {
   float velocity = 0.0f;         // [rad/s]
   float effort = 0.0f;           // [Nm]
   float target_velocity = 0.0f;  // [rad/s]
+  float duty = 0.0f;             // applied PWM, -1..1, 0 when braking
 };
 
 class MotorInterface {

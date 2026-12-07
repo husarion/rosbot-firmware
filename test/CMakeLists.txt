@@ -55,6 +55,7 @@ set(TEST_INCLUDES
   ${REPO_ROOT}/lib/encoder
   ${REPO_ROOT}/lib/fan
   ${REPO_ROOT}/lib/indicator
+  ${REPO_ROOT}/lib/motor
   ${REPO_ROOT}/lib/pid
   ${REPO_ROOT}/lib/platform
   ${REPO_ROOT}/lib/power_board

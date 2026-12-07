@@ -21,9 +21,12 @@
 #include "time_base.hpp"
 
 MotorArray::MotorArray(etl::span<MotorInterface* const> motors,
+                       const WheelMonitorConfig& wheel_monitor,
                        etl::span<const DriverGroupConfig> drivers)
     : motors_(motors.first(etl::min(motors.size(), size_t{MAX_NUM_MOTORS}))),
-      drivers_(drivers) {}
+      drivers_(drivers),
+      monitors_{WheelMonitor(wheel_monitor), WheelMonitor(wheel_monitor),
+                WheelMonitor(wheel_monitor), WheelMonitor(wheel_monitor)} {}
 
 // ─── init ─────────────────────────────────────────────────────────
 
@@ -69,8 +72,12 @@ bool MotorArray::checkFaults() const {
 
 void MotorArray::setVelocities(const float* velocities) {
   if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
-    for (size_t i = 0; i < motors_.size(); ++i)
+    bool all_zero = true;
+    for (size_t i = 0; i < motors_.size(); ++i) {
       motors_[i]->setVelocity(velocities[i]);
+      if (velocities[i] != 0.0f) all_zero = false;
+    }
+    if (all_zero) zero_command_seen_.store(true, std::memory_order_relaxed);
     feedWatchdog();
     xSemaphoreGive(mutex_);
   }
@@ -85,15 +92,25 @@ void MotorArray::update() {
   const float dt = (now_us - last_update_us_) * 1e-6f;
   last_update_us_ = now_us;
 
-  const bool fault = updateFaultLatch(time_boot_ms());
+  const uint32_t now_ms = time_boot_ms();
+  const bool driver_fault = updateFaultLatch(now_ms);
+  if (zero_command_seen_.exchange(false, std::memory_order_relaxed) &&
+      wheel_fault_.load(std::memory_order_relaxed) != WheelFault::kNone) {
+    for (auto& monitor : monitors_) monitor.reset();
+    wheel_fault_.store(WheelFault::kNone, std::memory_order_relaxed);
+  }
 
   if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    bool wheel_fault =
+        wheel_fault_.load(std::memory_order_relaxed) != WheelFault::kNone;
     for (size_t i = 0; i < motors_.size(); ++i) {
       // update(dt, false) brakes, which zeroes the target and the PID every
       // cycle: setpoints that arrive during a fault are dropped, and the
       // wheels move again only on a fresh one, without a stale integral.
-      motors_[i]->update(dt, !fault && !isWatchdogExpired());
+      motors_[i]->update(dt,
+                         !driver_fault && !wheel_fault && !isWatchdogExpired());
       const auto d = motors_[i]->getData();
+      if (!wheel_fault) wheel_fault = updateWheelLatch(i, d, now_ms);
       data_.position[i] = d.position;
       data_.velocity[i] = d.velocity;
       data_.effort[i] = d.effort;
@@ -117,6 +134,16 @@ bool MotorArray::updateFaultLatch(uint32_t now_ms) {
   }
   fault_latched_.store(latched, std::memory_order_relaxed);
   return latched;
+}
+
+bool MotorArray::updateWheelLatch(size_t i, const MotorData& d,
+                                  uint32_t now_ms) {
+  const WheelFault fault = monitors_[i].update(d.duty, d.velocity, now_ms);
+  if (fault == WheelFault::kNone) return false;
+  wheel_fault_motor_.store(static_cast<uint8_t>(i), std::memory_order_relaxed);
+  wheel_fault_.store(fault, std::memory_order_relaxed);
+  fault_events_.fetch_add(1, std::memory_order_relaxed);
+  return true;
 }
 
 // ─── watchdog ────────────────────────────────────────────────────

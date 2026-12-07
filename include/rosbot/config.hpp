@@ -247,6 +247,20 @@ inline constexpr PIDConfig pid_config = {
     .compensation_up_to_speed =
         2.0f,  // boost decays linearly to 0 at this speed [rad/s]
 };
+static_assert(pid_config.min_power_to_move < 0.6f,
+              "the dead-zone boost alone must not read as a stall");
+
+// Measured worst cases: see ARCHITECTURE.md "Wheel monitor".
+inline constexpr WheelMonitorConfig wheel_monitor_config = {
+    .stall_duty = 0.6f,
+    .stall_velocity = 1.0f,
+    .reverse_duty = 0.5f,
+    .reverse_velocity = 2.0f,
+    .overspeed_velocity = 1.5f * MAX_VELOCITY,
+    .trip_ms = 500,
+};
+static_assert(wheel_monitor_config.reverse_duty > pid_config.max_brake_output,
+              "braking against the motion must not read as a reversed wheel");
 
 // ───────── Ranges ─────────
 inline platform::I2c range_i2c({.instance = I2C1,

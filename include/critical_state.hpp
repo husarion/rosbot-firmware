@@ -23,10 +23,13 @@
 class CriticalStateReporter {
  public:
   void update() {
-    const bool motor_fault = g_motors.hasFault();
+    const bool driver_fault = g_motors.hasDriverFault();
+    const MotorArray::WheelFaultInfo wheel = g_motors.wheelFault();
     const bool battery_critical = g_battery->isCritical();
-    g_mavlink_node.setCritical(motor_fault || battery_critical);
-    report(motor_fault_, motor_fault, "Motor driver fault");
+    g_mavlink_node.setCritical(
+        driver_fault || wheel.fault != WheelFault::kNone || battery_critical);
+    report(motor_fault_, driver_fault, "Motor driver fault");
+    reportWheel(wheel);
     report(battery_critical_, battery_critical, "Battery critical");
   }
 
@@ -38,6 +41,35 @@ class CriticalStateReporter {
                        active ? "%s" : "%s cleared", what);
   }
 
+  void reportWheel(const MotorArray::WheelFaultInfo& wheel) {
+    if (wheel.fault == wheel_fault_) return;
+    wheel_fault_ = wheel.fault;
+    if (wheel.fault == WheelFault::kNone) {
+      g_mavlink_node.log(MAV_SEVERITY_NOTICE,
+                         "Wheel fault cleared by a zero command");
+      return;
+    }
+    const MotorInterface* motor = g_motors[wheel.motor];
+    g_mavlink_node.log(MAV_SEVERITY_CRITICAL, "Wheel fault %s: %s",
+                       motor != nullptr ? motor->name() : "?",
+                       describe(wheel.fault));
+  }
+
+  // STATUSTEXT carries 50 chars; "Wheel fault fl_wheel_joint: " takes 28.
+  static const char* describe(WheelFault fault) {
+    switch (fault) {
+      case WheelFault::kStall:
+        return "stall/encoder lost";
+      case WheelFault::kReverse:
+        return "reversed (encoder)";
+      case WheelFault::kOverspeed:
+        return "overspeed (encoder)";
+      default:
+        return "";
+    }
+  }
+
   bool motor_fault_ = false;
+  WheelFault wheel_fault_ = WheelFault::kNone;
   bool battery_critical_ = false;
 };

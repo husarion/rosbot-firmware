@@ -17,7 +17,7 @@ typedef struct __mavlink_rosbot_diagnostics_t {
  uint16_t stack_min_free; /*< [bytes] Smallest stack headroom of any task since boot.*/
  uint16_t range_timeouts[4]; /*<  Range sensor reads that timed out, order FL, FR, RL, RR (ROSbot; zero elsewhere).*/
  uint16_t i2c_recoveries[2]; /*<  I2C bus resets after faults: IMU bus, sensor/EEPROM bus.*/
- uint16_t motor_faults; /*<  Motor driver fault events (nFAULT asserted).*/
+ uint16_t motor_faults; /*<  Motor fault events: driver nFAULT asserted, or the wheel monitor tripped (stall, reversed or impossible encoder speed).*/
  uint16_t link_reconnects; /*<  Times the bridge connection was (re)established.*/
  char stack_min_task[16]; /*<  Name of the task with the smallest stack headroom.*/
  uint8_t imu_ok; /*<  1 when the IMU initialised and its last read succeeded.*/
@@ -115,7 +115,7 @@ typedef struct __mavlink_rosbot_diagnostics_t {
  * @param stack_min_free [bytes] Smallest stack headroom of any task since boot.
  * @param range_timeouts  Range sensor reads that timed out, order FL, FR, RL, RR (ROSbot; zero elsewhere).
  * @param i2c_recoveries  I2C bus resets after faults: IMU bus, sensor/EEPROM bus.
- * @param motor_faults  Motor driver fault events (nFAULT asserted).
+ * @param motor_faults  Motor fault events: driver nFAULT asserted, or the wheel monitor tripped (stall, reversed or impossible encoder speed).
  * @param link_reconnects  Times the bridge connection was (re)established.
  * @param stack_min_task  Name of the task with the smallest stack headroom.
  * @param imu_ok  1 when the IMU initialised and its last read succeeded.
@@ -202,7 +202,7 @@ static inline uint16_t mavlink_msg_rosbot_diagnostics_pack(uint8_t system_id, ui
  * @param stack_min_free [bytes] Smallest stack headroom of any task since boot.
  * @param range_timeouts  Range sensor reads that timed out, order FL, FR, RL, RR (ROSbot; zero elsewhere).
  * @param i2c_recoveries  I2C bus resets after faults: IMU bus, sensor/EEPROM bus.
- * @param motor_faults  Motor driver fault events (nFAULT asserted).
+ * @param motor_faults  Motor fault events: driver nFAULT asserted, or the wheel monitor tripped (stall, reversed or impossible encoder speed).
  * @param link_reconnects  Times the bridge connection was (re)established.
  * @param stack_min_task  Name of the task with the smallest stack headroom.
  * @param imu_ok  1 when the IMU initialised and its last read succeeded.
@@ -292,7 +292,7 @@ static inline uint16_t mavlink_msg_rosbot_diagnostics_pack_status(uint8_t system
  * @param stack_min_free [bytes] Smallest stack headroom of any task since boot.
  * @param range_timeouts  Range sensor reads that timed out, order FL, FR, RL, RR (ROSbot; zero elsewhere).
  * @param i2c_recoveries  I2C bus resets after faults: IMU bus, sensor/EEPROM bus.
- * @param motor_faults  Motor driver fault events (nFAULT asserted).
+ * @param motor_faults  Motor fault events: driver nFAULT asserted, or the wheel monitor tripped (stall, reversed or impossible encoder speed).
  * @param link_reconnects  Times the bridge connection was (re)established.
  * @param stack_min_task  Name of the task with the smallest stack headroom.
  * @param imu_ok  1 when the IMU initialised and its last read succeeded.
@@ -418,7 +418,7 @@ static inline uint16_t mavlink_msg_rosbot_diagnostics_encode_status(uint8_t syst
  * @param stack_min_free [bytes] Smallest stack headroom of any task since boot.
  * @param range_timeouts  Range sensor reads that timed out, order FL, FR, RL, RR (ROSbot; zero elsewhere).
  * @param i2c_recoveries  I2C bus resets after faults: IMU bus, sensor/EEPROM bus.
- * @param motor_faults  Motor driver fault events (nFAULT asserted).
+ * @param motor_faults  Motor fault events: driver nFAULT asserted, or the wheel monitor tripped (stall, reversed or impossible encoder speed).
  * @param link_reconnects  Times the bridge connection was (re)established.
  * @param stack_min_task  Name of the task with the smallest stack headroom.
  * @param imu_ok  1 when the IMU initialised and its last read succeeded.
@@ -678,7 +678,7 @@ static inline uint16_t mavlink_msg_rosbot_diagnostics_get_i2c_recoveries(const m
 /**
  * @brief Get field motor_faults from rosbot_diagnostics message
  *
- * @return  Motor driver fault events (nFAULT asserted).
+ * @return  Motor fault events: driver nFAULT asserted, or the wheel monitor tripped (stall, reversed or impossible encoder speed).
  */
 static inline uint16_t mavlink_msg_rosbot_diagnostics_get_motor_faults(const mavlink_message_t* msg)
 {

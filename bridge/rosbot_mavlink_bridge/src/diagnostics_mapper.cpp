@@ -223,11 +223,11 @@ diagnostic_msgs::msg::DiagnosticArray DiagnosticsMapper::map(
   StatusBuilder motors("Motors", hardware_id_);
   const bool faults_rising = grew(motor_faults_, d.motor_faults);
   if (d.flags & kMotorFault) {
-    motors.raise(DiagnosticStatus::ERROR, "Motor driver fault active");
+    motors.raise(DiagnosticStatus::ERROR, "Motor fault active");
   } else if (faults_rising) {
-    motors.raise(DiagnosticStatus::WARN, "Motor driver faults");
+    motors.raise(DiagnosticStatus::WARN, "Recent motor faults");
   }
-  motors.add("Driver fault events", d.motor_faults);
+  motors.add("Fault events", d.motor_faults);
   out.status.push_back(motors.done());
 
   StatusBuilder link("Link", hardware_id_);

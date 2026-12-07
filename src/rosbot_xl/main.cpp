@@ -66,7 +66,7 @@ BatteryInterface* g_battery = &power_board;
 ImuInterface* g_imu = &imu_bno055;
 LedIndicator g_indicator(led_status_config);
 LedStrip g_led_strip;
-MotorArray g_motors(motors);
+MotorArray g_motors(motors, wheel_monitor_config);
 
 // Resolved once by resolveBootAction() at the very start of setup(),
 // before anything else reads PUSH_BUTTON1 — see boot_option.hpp.

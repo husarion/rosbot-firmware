@@ -42,6 +42,7 @@ MotorData MotorHiZ::getData() const {
   }
   d.effort = current_effort_.load(std::memory_order_relaxed);
   d.target_velocity = target_velocity_.load(std::memory_order_relaxed);
+  d.duty = duty_.load(std::memory_order_relaxed);
   return d;
 }
 
@@ -87,9 +88,11 @@ void MotorHiZ::applyPWM(float duty) {
   current_effort_.store(duty, std::memory_order_relaxed);
 
   if (std::fabs(duty) < 0.01f) {
+    duty_.store(0.0f, std::memory_order_relaxed);
     setMode(Mode::Brake);
     return;
   }
+  duty_.store(duty, std::memory_order_relaxed);
 
   setMode(duty > 0 ? Mode::Forward : Mode::Reverse);
 
@@ -149,6 +152,7 @@ void MotorHiZ::setVelocity(float vel) {
 void MotorHiZ::setNeutral() {
   target_velocity_.store(0.0f, std::memory_order_relaxed);
   current_filtered_ = 0.0f;
+  duty_.store(0.0f, std::memory_order_relaxed);
   setMode(Mode::Neutral);
   pid_.reset();
 }
@@ -157,6 +161,7 @@ void MotorHiZ::brake() {
   target_velocity_.store(0.0f, std::memory_order_relaxed);
   current_effort_.store(0.0f, std::memory_order_relaxed);
   current_filtered_ = 0.0f;
+  duty_.store(0.0f, std::memory_order_relaxed);
   setMode(Mode::Brake);
   pid_.reset();
 }
