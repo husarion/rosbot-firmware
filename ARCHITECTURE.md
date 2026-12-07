@@ -568,8 +568,12 @@ ended in "MCU reset by the hardware watchdog". Flashing over the ROM
 bootloader (`rosbot.flash`) works with the IWDG running, since a reset
 stops a software-started IWDG. A 3 s halt over SWD caused no reset:
 `DBG_IWDG_STOP` holds the IWDG, and `DBG_TIM5_STOP` holds the time base, so
-the supervisor sees no gap after the resume. ROSbot (UART link) was not
-measured yet.
+the supervisor sees no gap after the resume.
+
+On ROSbot (2026-12-07, flashed and read over SWD, no bridge running) the
+worst gaps were the same, 5 ms and 1 ms, also while the SBC UART was
+flooded with random bytes at 921600 baud. Both injected hangs gave the
+expected `fault_code` 11 / task "MotorControl" and `reset_cause` 8.
 
 ### Diagnostics (`lib/diagnostics/`, ROSBOT_DIAGNOSTICS)
 

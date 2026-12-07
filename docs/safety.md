@@ -16,8 +16,8 @@ hardware power cut-off of the motors.
 |---|---|---|---|---|---|
 | Command timeout | No wheel command for 500 ms (bridge, SBC or link down) | Motors brake, PID reset | 500 ms + one 5 ms control cycle | both | existing, `MotorArray` |
 | Fatal error | Assert, stack overflow, heap exhausted, HardFault / MemManage / BusFault / UsageFault, NMI, clock failure | Every timer stopped (PWM off), MCU reset, cause kept for `/diagnostics` | immediate | both | existing, `lib/fault` |
-| Task stall | `MotorControl` silent > 100 ms or `Link` silent > 500 ms | Same as fatal error, code 11 with the task name | limit + up to 20 ms | both | HW, ROSbot XL 2026-12-07: injected busy loop in `MotorControl` while driving, MCU reset with "MCU reset after a firmware fault" |
-| Hardware watchdog (IWDG) | Supervisor task cannot run (interrupts masked, ISR stuck, scheduler dead) | MCU reset by the IWDG, all pins Hi-Z | 170-470 ms (LSI 17-47 kHz) | both | HW, ROSbot XL 2026-12-07: interrupts masked in `MotorControl` while driving, MCU reset with "MCU reset by the hardware watchdog"; a 3 s debugger halt over SWD caused no reset |
+| Task stall | `MotorControl` silent > 100 ms or `Link` silent > 500 ms | Same as fatal error, code 11 with the task name | limit + up to 20 ms | both | HW, ROSbot XL 2026-12-07: injected busy loop in `MotorControl` while driving, MCU reset with "MCU reset after a firmware fault"; ROSbot 2026-12-07 over SWD: PWM timers held in reset, fault code 11 for `MotorControl` after reboot |
+| Hardware watchdog (IWDG) | Supervisor task cannot run (interrupts masked, ISR stuck, scheduler dead) | MCU reset by the IWDG, all pins Hi-Z | 170-470 ms (LSI 17-47 kHz) | both | HW, ROSbot XL 2026-12-07: interrupts masked in `MotorControl` while driving, MCU reset with "MCU reset by the hardware watchdog"; a 3 s debugger halt over SWD caused no reset; ROSbot 2026-12-07: `reset_cause` 8 after masking interrupts |
 | Motor driver fault | nFAULT from the DRV8848 | Motors brake while latched | 2 control cycles | ROSbot only (XL has no nFAULT wired) | existing |
 
 ## Known gaps
@@ -32,5 +32,6 @@ Planned as separate changes:
   security system.
 - Emergency stop: no hardware input; needs a hardware decision first.
 
-ROSbot (UART link) has not yet been measured for the task watchdog limits;
-the values come from ROSbot XL.
+The task watchdog limits were measured on both robots (worst gaps 5 ms and
+1 ms). On ROSbot that was without the ROS bridge, so the serial link was
+loaded with random data rather than real MAVLink traffic.
