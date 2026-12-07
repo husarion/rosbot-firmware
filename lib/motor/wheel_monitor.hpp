@@ -23,7 +23,10 @@ struct WheelMonitorConfig {
   float reverse_duty;        // |duty| at which motion against it is a fault
   float reverse_velocity;    // [rad/s] motion against the duty that counts
   float overspeed_velocity;  // [rad/s] no wheel can turn this fast
-  uint32_t trip_ms;          // how long a condition must hold
+  uint32_t stall_trip_ms;    // how long a stall must hold
+  // How long reverse or overspeed must hold. Short: a wheel with a swapped
+  // encoder reaches full speed within ~0.5 s.
+  uint32_t encoder_trip_ms;
 };
 
 enum class WheelFault : uint8_t { kNone, kStall, kReverse, kOverspeed };
@@ -37,18 +40,19 @@ class WheelMonitor {
  public:
   explicit WheelMonitor(const WheelMonitorConfig& cfg) : cfg_(cfg) {}
 
-  // Returns the fault once its condition has held for trip_ms without a
-  // break.
+  // Returns the fault once its condition has held for its trip time without
+  // a break.
   WheelFault update(float duty, float velocity, uint32_t now_ms) {
     const WheelFault condition = classify(duty, velocity);
     if (condition != pending_) {
       pending_ = condition;
       since_ms_ = now_ms;
     }
-    if (condition != WheelFault::kNone && now_ms - since_ms_ >= cfg_.trip_ms) {
-      return condition;
-    }
-    return WheelFault::kNone;
+    if (condition == WheelFault::kNone) return WheelFault::kNone;
+    const uint32_t trip_ms = condition == WheelFault::kStall
+                                 ? cfg_.stall_trip_ms
+                                 : cfg_.encoder_trip_ms;
+    return now_ms - since_ms_ >= trip_ms ? condition : WheelFault::kNone;
   }
 
   void reset() { pending_ = WheelFault::kNone; }

@@ -25,7 +25,8 @@ constexpr WheelMonitorConfig kCfg = {
     .reverse_duty = 0.5f,
     .reverse_velocity = 2.0f,
     .overspeed_velocity = 45.0f,
-    .trip_ms = 500,
+    .stall_trip_ms = 500,
+    .encoder_trip_ms = 100,
 };
 
 // Feeds the same sample every 5 ms (the control period) from t=0 to end_ms
@@ -67,9 +68,10 @@ void test_dead_zone_boost_is_not_a_stall() {
   TEST_ASSERT_EQUAL(WheelFault::kNone, run(m, 0.35f, 0.0f, 5000));
 }
 
-void test_reverse_trips() {
+void test_reverse_trips_after_encoder_trip_time() {
   WheelMonitor m(kCfg);
-  TEST_ASSERT_EQUAL(WheelFault::kReverse, run(m, 1.0f, -20.0f, 1000));
+  TEST_ASSERT_EQUAL(WheelFault::kNone, run(m, 1.0f, -20.0f, 95));
+  TEST_ASSERT_EQUAL(WheelFault::kReverse, m.update(1.0f, -20.0f, 100));
 }
 
 void test_braking_against_motion_is_not_reverse() {
@@ -108,7 +110,7 @@ int main() {
   RUN_TEST(test_stall_trips_after_trip_time);
   RUN_TEST(test_short_stall_is_forgiven);
   RUN_TEST(test_dead_zone_boost_is_not_a_stall);
-  RUN_TEST(test_reverse_trips);
+  RUN_TEST(test_reverse_trips_after_encoder_trip_time);
   RUN_TEST(test_braking_against_motion_is_not_reverse);
   RUN_TEST(test_overspeed_trips_even_without_power);
   RUN_TEST(test_nan_velocity_does_not_trip);
