@@ -566,7 +566,10 @@ and across a bridge reconnect. A busy loop injected into `MotorControl`
 ended in "MCU reset after a firmware fault"; one with interrupts masked
 ended in "MCU reset by the hardware watchdog". Flashing over the ROM
 bootloader (`rosbot.flash`) works with the IWDG running, since a reset
-stops a software-started IWDG. ROSbot (UART link) was not measured yet.
+stops a software-started IWDG. A 3 s halt over SWD caused no reset:
+`DBG_IWDG_STOP` holds the IWDG, and `DBG_TIM5_STOP` holds the time base, so
+the supervisor sees no gap after the resume. ROSbot (UART link) was not
+measured yet.
 
 ### Diagnostics (`lib/diagnostics/`, ROSBOT_DIAGNOSTICS)
 
