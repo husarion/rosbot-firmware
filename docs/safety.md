@@ -1,0 +1,36 @@
+# Firmware safety functions
+
+What the MCU firmware does on its own to stop the wheels when something goes
+wrong, how fast, and how each function was tested. This is input for the
+ROSbot / ROSbot XL technical file under the Machinery Regulation
+(EU) 2023/1230, not a risk assessment. Design details live in
+[ARCHITECTURE.md](../ARCHITECTURE.md).
+
+All functions below run on the single STM32F407. None is a safety-rated
+stop in the sense of ISO 13849: there is no second channel and no
+hardware power cut-off of the motors.
+
+## Functions
+
+| Function | Detects | Reaction | Reaction time | Robots | Test |
+|---|---|---|---|---|---|
+| Command timeout | No wheel command for 500 ms (bridge, SBC or link down) | Motors brake, PID reset | 500 ms + one 5 ms control cycle | both | existing, `MotorArray` |
+| Fatal error | Assert, stack overflow, heap exhausted, HardFault / MemManage / BusFault / UsageFault, NMI, clock failure | Every timer stopped (PWM off), MCU reset, cause kept for `/diagnostics` | immediate | both | existing, `lib/fault` |
+| Task stall | `MotorControl` silent > 100 ms or `Link` silent > 500 ms | Same as fatal error, code 11 with the task name | limit + up to 20 ms | both | HW, ROSbot XL 2026-12-07: injected busy loop in `MotorControl` while driving, MCU reset with "MCU reset after a firmware fault" |
+| Hardware watchdog (IWDG) | Supervisor task cannot run (interrupts masked, ISR stuck, scheduler dead) | MCU reset by the IWDG, all pins Hi-Z | 170-470 ms (LSI 17-47 kHz) | both | HW, ROSbot XL 2026-12-07: interrupts masked in `MotorControl` while driving, MCU reset with "MCU reset by the hardware watchdog" |
+| Motor driver fault | nFAULT from the DRV8848 | Motors brake while latched | 2 control cycles | ROSbot only (XL has no nFAULT wired) | existing |
+
+## Known gaps
+
+Planned as separate changes:
+
+- Stalled wheel / dead encoder: full PWM with no measured speed is not
+  detected, so the PID can drive a wheel at full power.
+- Overcurrent on ROSbot XL rev 1.2 (MAX22205 current sense is measured but
+  not acted on). XL rev 1.1 has no current sense.
+- Start-up self-tests: CRC of the firmware image, RAM test, clock
+  security system.
+- Emergency stop: no hardware input; needs a hardware decision first.
+
+ROSbot (UART link) has not yet been measured for the task watchdog limits;
+the values come from ROSbot XL.
