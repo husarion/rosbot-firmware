@@ -59,7 +59,8 @@ set(TEST_INCLUDES
   ${REPO_ROOT}/lib/platform
   ${REPO_ROOT}/lib/power_board
   ${REPO_ROOT}/lib/range
-  ${REPO_ROOT}/lib/time_base)
+  ${REPO_ROOT}/lib/time_base
+  ${REPO_ROOT}/lib/watchdog)
 
 # Libraries whose sources build on the host as they are. A test that needs
 # a hardware driver includes its .cpp directly, against the fake registers.

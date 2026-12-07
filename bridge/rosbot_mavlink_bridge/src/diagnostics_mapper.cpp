@@ -63,10 +63,10 @@ std::string faultText(const mavlink_rosbot_diagnostics_t & d)
   static const char * const kNames[] = {
     "unknown", "assert", "stack overflow", "out of heap", "hard fault",
     "memory-management fault", "bus fault", "usage fault", "NMI",
-    "clock failure", "libc exit"};
+    "clock failure", "libc exit", "task stall"};
   std::string out = d.fault_code < sizeof(kNames) / sizeof(kNames[0]) ?
     kNames[d.fault_code] : "code " + std::to_string(d.fault_code);
-  if (d.fault_code == 2) {
+  if (d.fault_code == 2 || d.fault_code == 11) {
     out += " in " + std::string(d.fault_task, strnlen(d.fault_task, sizeof(d.fault_task)));
   } else if (d.fault_pc != 0) {
     char pc[16];

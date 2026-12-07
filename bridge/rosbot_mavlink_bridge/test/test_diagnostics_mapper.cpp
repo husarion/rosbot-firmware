@@ -186,6 +186,9 @@ TEST(DiagnosticsMapper, FaultDetailNamesThePcOrTheTask)
   const auto a = m.map(d, 0);
   EXPECT_EQ(value(status(a, "MCU"), "Last fault"), "stack overflow in Imu");
   EXPECT_NE(status(a, "MCU").message.find("stack overflow in Imu"), std::string::npos);
+  d.fault_code = 11;
+  std::strncpy(d.fault_task, "MotorControl", sizeof(d.fault_task));
+  EXPECT_EQ(value(status(m.map(d, 0), "MCU"), "Last fault"), "task stall in MotorControl");
 }
 
 TEST(DiagnosticsMapper, MotorAndBatteryFlags)

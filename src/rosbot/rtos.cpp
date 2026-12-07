@@ -26,6 +26,7 @@
 #include "motor_array.hpp"
 #include "publishers/range_publisher.hpp"
 #include "rosbot/config.hpp"
+#include "task_watchdog.hpp"
 #include "time_base.hpp"
 
 void createQueues() {
@@ -41,6 +42,7 @@ void ledIndicatorTask(void* p);
 void motorControlTask(void* p);
 void rangeTask(void* p);
 void linkTask(void* p);
+void watchdogTask(void* p);
 
 inline TaskConfig tasks[] = {
     {"Battery", Priority::SENSORS, Stack::XS, 10, batteryTask},
@@ -49,11 +51,23 @@ inline TaskConfig tasks[] = {
     {"MotorControl", Priority::CONTROL, Stack::M, 200, motorControlTask},
     {"Range", Priority::SENSORS, Stack::L, 10, rangeTask},
     {"Link", Priority::COMMUNICATION, Stack::XXL, 1000, linkTask},
+    {"Watchdog", Priority::SAFETY, Stack::S, 50, watchdogTask},
 };
 
 inline TaskHandleWrapper taskHandles[sizeof(tasks) / sizeof(tasks[0])];
 
+namespace {
+// Measured worst-case gaps: see ARCHITECTURE.md "Task watchdog".
+constexpr uint32_t kMotorControlMaxGapMs = 100;
+constexpr uint32_t kLinkMaxGapMs = 500;
+task_watchdog::Id s_wd_motor_control;
+task_watchdog::Id s_wd_link;
+}  // namespace
+
 void createTasks() {
+  s_wd_motor_control =
+      task_watchdog::add("MotorControl", kMotorControlMaxGapMs);
+  s_wd_link = task_watchdog::add("Link", kLinkMaxGapMs);
   for (size_t i = 0; i < sizeof(tasks) / sizeof(tasks[0]); i++) {
     taskHandles[i].create(tasks[i]);
   }
@@ -122,6 +136,7 @@ void motorControlTask(void* p) {
   JointStateStamped data = {};
 
   while (true) {
+    task_watchdog::feed(s_wd_motor_control);
     data.timestamp_ns = rtos_timestamp_ns();
 
     g_motors.update();  // updates all motors, including encoders
@@ -152,8 +167,11 @@ void linkTask(void* p) {
   TickType_t wake_time = xTaskGetTickCount();
   CriticalStateReporter critical_state;
   while (true) {
+    task_watchdog::feed(s_wd_link);
     critical_state.update();
     g_mavlink_node.loop();
     vTaskDelayUntil(&wake_time, period);
   }
 }
+
+void watchdogTask(void* p) { task_watchdog::run(taskGetPeriod(p)); }
