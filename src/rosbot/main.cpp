@@ -122,8 +122,8 @@ extern "C" void setup() {
   platform::clock::init();
   const FaultInfo fault = consumeFaultInfo();
   const bool fault_reset = fault.fault_reset;
-  diagnostics::captureResetCause(fault.fault_reset, fault.code, fault.pc,
-                                 fault.task);
+  const uint16_t reset_cause = diagnostics::captureResetCause(
+      fault.fault_reset, fault.code, fault.pc, fault.task);
   boardPeripheralsInit();
 
   // Resolve the boot gesture before anything else touches the buttons —
@@ -208,6 +208,8 @@ extern "C" void setup() {
                                      g_comm_mgr.debugMutex());
   if (fault_reset) {
     g_mavlink_node.setBootNotice("MCU reset after a firmware fault");
+  } else if (reset_cause & diagnostics::kResetIwdg) {
+    g_mavlink_node.setBootNotice("MCU reset by the hardware watchdog");
   }
   g_mavlink_node.begin();
 

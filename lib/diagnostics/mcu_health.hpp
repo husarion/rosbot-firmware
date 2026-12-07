@@ -34,10 +34,10 @@ struct McuHealth {
   uint8_t clock_source;  // ClockSource
 };
 
-// Reads and clears the RCC reset flags. Call once at boot with what
-// consumeFaultInfo() returned.
-void captureResetCause(bool firmware_fault, uint8_t fault_code,
-                       uint32_t fault_pc, const char* fault_task);
+// Reads and clears the RCC reset flags and returns them as ResetCause bits.
+// Call once at boot with what consumeFaultInfo() returned.
+uint16_t captureResetCause(bool firmware_fault, uint8_t fault_code,
+                           uint32_t fault_pc, const char* fault_task);
 
 // CPU idle is measured since the previous call, so call it from one task
 // at a steady rate (the diagnostics publisher, 1 Hz).
