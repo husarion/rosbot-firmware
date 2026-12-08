@@ -566,9 +566,13 @@ drives full PWM against the motion for long. Top wheel speed 31.4 rad/s
 `fl` wheel on both robots: an encoder forced to 0 tripped "stall/encoder
 lost"; a negated encoder tripped "reversed", with the wheel peaking at 19
 (XL) / 31 (ROSbot) rad/s and standing still ~260 ms after it started; all
-four wheels stayed braked until the zero command. Not measured on the floor:
-starting under load or climbing could hold a stall-like state longer than in
-the air.
+four wheels stayed braked until the zero command.
+
+On the floor (XL, 2026-12-08) the same sequence (2 rounds), a 2-3 cm step at
+0.2 and 0.05 m/s, and 3 s of pushing a wall never reached a stall-like or
+reverse-like state; peak duty 0.75, peak wheel speed 14 rad/s. Pushing the
+wall the wheels slipped rather than stopped, so a stall trip on the floor
+needs a mechanically jammed wheel. ROSbot was not run on the floor.
 
 ### Task watchdog
 
