@@ -85,7 +85,13 @@ class MotorArray {
   }
 
   bool hasFault() const {
-    return hasDriverFault() || wheelFault().fault != WheelFault::kNone;
+    return hasDriverFault() || wheelFault().fault != WheelFault::kNone ||
+           isInhibited();
+  }
+  /// Brakes every motor until reset: a start-up self-test failed.
+  void inhibit() { inhibited_.store(true, std::memory_order_relaxed); }
+  bool isInhibited() const {
+    return inhibited_.load(std::memory_order_relaxed);
   }
   bool isDriversEnabled() const {
     return drivers_enabled_.load(std::memory_order_relaxed);
@@ -126,6 +132,7 @@ class MotorArray {
   std::atomic<uint32_t> last_cmd_time_{0};
   std::atomic<bool> watchdog_enabled_{false};
   std::atomic<bool> drivers_enabled_{false};
+  std::atomic<bool> inhibited_{false};
   uint32_t last_update_us_ = 0;
 
   // driver fault latch

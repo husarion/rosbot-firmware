@@ -20,14 +20,15 @@ hardware power cut-off of the motors.
 | Hardware watchdog (IWDG) | Supervisor task cannot run (interrupts masked, ISR stuck, scheduler dead) | MCU reset by the IWDG, all pins Hi-Z | 170-470 ms (LSI 17-47 kHz) | both | HW, ROSbot XL 2026-12-07: interrupts masked in `MotorControl` while driving, MCU reset with "MCU reset by the hardware watchdog"; a 3 s debugger halt over SWD caused no reset; ROSbot 2026-12-07: `reset_cause` 8 after masking interrupts |
 | Motor driver fault | nFAULT from the DRV8848 | Motors brake while latched | 2 control cycles | ROSbot only (XL has no nFAULT wired) | existing |
 | Wheel monitor | Stall or lost encoder (high PWM, no motion), reversed encoder (motion against the PWM), impossible encoder speed | Every wheel brakes until a zero-velocity command; `motor_faults` + flag + STATUSTEXT with the wheel | 500 ms stall, 100 ms encoder faults, + one 5 ms cycle | both | HW, both robots 2026-12-07, wheels in the air: normal driving never tripped (worst 15 ms stall-like, 5 ms reverse-like); injected lost and negated `fl` encoder tripped, all wheels stayed braked until the zero command. On the floor 2026-12-08, both robots: same sequence, a 2-3 cm step at 0.2 and 0.05 m/s and pushing a wall never tripped; smallest margin 165 ms stall-like (ROSbot crawling onto the step) |
+| RAM test | Stuck or coupled SRAM cells, address decoder faults (March C-, 128 KB) | MCU halts before any motor pin is set, red LED blinks ~5 Hz; every later reset tests again, so the SBC's pin reset cannot start the firmware on bad RAM | 95.5 ms at power-on | both | HW, ROSbot 3 and XL 2026-12-08: pass; injected fault halted, blinked, and the SBC's pin reset did not restart the firmware |
+| Image CRC | Corrupted flash image (CRC-32 over the whole image) | Motors braked for good, motor fault + critical HEARTBEAT, notice "Firmware CRC mismatch: motors off, reflash"; link stays up for reflashing | at boot | both | HW, ROSbot 3 2026-12-08: one flipped byte, notice shown, wheels did not move; both robots accept a correct image |
+| Brown-out reset | Supply below 2.7 V (flash writes need it) | MCU held in reset | hardware | both | HW, ROSbot 3 2026-12-08: firmware set BOR level 3 itself after a power cycle; XL already had it |
 | Overcurrent | Motor current (MAX22205 CSO) at the driver's limit for long: jammed gear, overload | Same as the wheel monitor, STATUSTEXT "overcurrent" | 3 s at >= 2.0 A filtered | ROSbot XL rev 1.2 only (no current sense on rev 1.1 or ROSbot) | HW, ROSbot XL rev 1.2 2026-12-08: blocked motor held at 2.26 A by the driver; floor driving, step and wall peaked at 1.86 A; with the limit lowered to 0.1 A the trip braked all wheels until the zero command |
 
 ## Known gaps
 
 Planned as separate changes:
 
-- Start-up self-tests: CRC of the firmware image, RAM test, clock
-  security system.
 - Emergency stop: no hardware input; needs a hardware decision first.
 - Overcurrent on ROSbot and XL rev 1.1: no current sensor.
 
