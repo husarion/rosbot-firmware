@@ -16,12 +16,15 @@
 
 #include <stdint.h>
 
+#include <cmath>
+
 struct MotorData {
   float position = 0.0f;         // [rad]
   float velocity = 0.0f;         // [rad/s]
   float effort = 0.0f;           // [Nm]
   float target_velocity = 0.0f;  // [rad/s]
   float duty = 0.0f;             // applied PWM, -1..1, 0 when braking
+  float current = NAN;           // [A] measured, NaN without a current sensor
 };
 
 class MotorInterface {

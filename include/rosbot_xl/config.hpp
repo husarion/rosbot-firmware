@@ -376,6 +376,10 @@ inline constexpr WheelMonitorConfig wheel_monitor_config = {
     .overspeed_velocity = 1.5f * MAX_VELOCITY,
     .stall_trip_ms = 500,
     .encoder_trip_ms = 100,
+    // MAX22205 (rev 1.2) regulates a stalled motor to ~2.3 A; the floor
+    // peaked at 1.86 A. Rev 1.1 has no sensor, so this never trips there.
+    .overcurrent = 2.0f,
+    .overcurrent_trip_ms = 3000,
 };
 static_assert(wheel_monitor_config.reverse_duty > pid_config.max_brake_output,
               "braking against the motion must not read as a reversed wheel");

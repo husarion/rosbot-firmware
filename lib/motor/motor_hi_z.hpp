@@ -83,6 +83,7 @@ class MotorHiZ : public MotorInterface {
   void sampleCurrent();
   void estimateCurrent(float duty);
   void applyCurrentSample(float i_motor);
+  bool hasCurrentSensor() const;
 
   MotorHiZConfig cfg_;
   EncoderInterface* encoder_ = nullptr;
@@ -92,6 +93,7 @@ class MotorHiZ : public MotorInterface {
   std::atomic<float> target_velocity_{0.0f};
   std::atomic<float> current_effort_{0.0f};
   std::atomic<float> duty_{0.0f};
+  std::atomic<float> current_{0.0f};  // [A] filtered, sensor path only
   Mode current_mode_ = Mode::Neutral;
   bool current_sense_disabled_ = false;
   float current_filtered_ = 0.0f;  // EMA state for I_motor [A]
