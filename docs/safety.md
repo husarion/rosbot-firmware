@@ -19,7 +19,7 @@ hardware power cut-off of the motors.
 | Task stall | `MotorControl` silent > 100 ms or `Link` silent > 500 ms | Same as fatal error, code 11 with the task name | limit + up to 20 ms | both | HW, ROSbot XL 2026-12-07: injected busy loop in `MotorControl` while driving, MCU reset with "MCU reset after a firmware fault"; ROSbot 2026-12-07 over SWD: PWM timers held in reset, fault code 11 for `MotorControl` after reboot |
 | Hardware watchdog (IWDG) | Supervisor task cannot run (interrupts masked, ISR stuck, scheduler dead) | MCU reset by the IWDG, all pins Hi-Z | 170-470 ms (LSI 17-47 kHz) | both | HW, ROSbot XL 2026-12-07: interrupts masked in `MotorControl` while driving, MCU reset with "MCU reset by the hardware watchdog"; a 3 s debugger halt over SWD caused no reset; ROSbot 2026-12-07: `reset_cause` 8 after masking interrupts |
 | Motor driver fault | nFAULT from the DRV8848 | Motors brake while latched | 2 control cycles | ROSbot only (XL has no nFAULT wired) | existing |
-| Wheel monitor | Stall or lost encoder (high PWM, no motion), reversed encoder (motion against the PWM), impossible encoder speed | Every wheel brakes until a zero-velocity command; `motor_faults` + flag + STATUSTEXT with the wheel | 500 ms stall, 100 ms encoder faults, + one 5 ms cycle | both | HW, both robots 2026-12-07, wheels in the air: normal driving never tripped (worst 15 ms stall-like, 5 ms reverse-like); injected lost and negated `fl` encoder tripped, all wheels stayed braked until the zero command. ROSbot XL on the floor 2026-12-08: same sequence, a 2-3 cm step at 0.2 and 0.05 m/s and pushing a wall never reached a stall-like state |
+| Wheel monitor | Stall or lost encoder (high PWM, no motion), reversed encoder (motion against the PWM), impossible encoder speed | Every wheel brakes until a zero-velocity command; `motor_faults` + flag + STATUSTEXT with the wheel | 500 ms stall, 100 ms encoder faults, + one 5 ms cycle | both | HW, both robots 2026-12-07, wheels in the air: normal driving never tripped (worst 15 ms stall-like, 5 ms reverse-like); injected lost and negated `fl` encoder tripped, all wheels stayed braked until the zero command. On the floor 2026-12-08, both robots: same sequence, a 2-3 cm step at 0.2 and 0.05 m/s and pushing a wall never tripped; smallest margin 165 ms stall-like (ROSbot crawling onto the step) |
 
 ## Known gaps
 
@@ -30,9 +30,6 @@ Planned as separate changes:
 - Start-up self-tests: CRC of the firmware image, RAM test, clock
   security system.
 - Emergency stop: no hardware input; needs a hardware decision first.
-- Wheel monitor on the floor for ROSbot: the ROSbot XL ground run never
-  reached a stall-like state, but ROSbot (different motors and drivers) was
-  only tested with the wheels in the air.
 
 The task watchdog limits were measured on both robots (worst gaps 5 ms and
 1 ms). On ROSbot that was without the ROS bridge, so the serial link was

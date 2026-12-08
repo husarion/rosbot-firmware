@@ -568,11 +568,15 @@ lost"; a negated encoder tripped "reversed", with the wheel peaking at 19
 (XL) / 31 (ROSbot) rad/s and standing still ~260 ms after it started; all
 four wheels stayed braked until the zero command.
 
-On the floor (XL, 2026-12-08) the same sequence (2 rounds), a 2-3 cm step at
-0.2 and 0.05 m/s, and 3 s of pushing a wall never reached a stall-like or
-reverse-like state; peak duty 0.75, peak wheel speed 14 rad/s. Pushing the
-wall the wheels slipped rather than stopped, so a stall trip on the floor
-needs a mechanically jammed wheel. ROSbot was not run on the floor.
+On the floor (2026-12-08) the same sequence, a 2-3 cm step at 0.2 and
+0.05 m/s, and 3 s of pushing a wall never tripped. XL never reached a
+stall-like or reverse-like state (peak duty 0.75, 14 rad/s). ROSbot reached
+100 % duty; its longest stall-like stretch was 165 ms, crawling onto the
+step (the PID winds up while the wheel waits at the edge), and the longest
+reverse-like one 15 ms. That 165 ms is the smallest margin measured: a higher
+step, a heavier payload or a soft carpet could shrink it. Against the wall
+the wheels of both robots slipped rather than stopped, so on the floor a
+stall trip needs a mechanically jammed wheel.
 
 ### Task watchdog
 
