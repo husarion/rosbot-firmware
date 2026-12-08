@@ -1032,11 +1032,13 @@ scope and land in regular SRAM.
   `Reset_Handler` runs March C- over the 128 KB SRAM, in registers only,
   before `.data` exists: 95.5 ms on the 16 MHz RC (measured on ROSbot 3,
   2026-12-08). Other resets skip it, so recovery after a watchdog or
-  fault reset is not slowed. `ram_test_status` in CCM keeps "RAMP"/"RAMF",
-  the cycle count and the failing address across resets; a failed RAM
-  halts again on every later reset until power is cut. That matters: the
-  SBC resets the MCU by its pin whenever the driver starts
-  (`configure_robot`), which would otherwise boot the firmware on bad RAM.
+  fault reset is not slowed. `ram_test_status` in CCM holds "RAMP"/"RAMF",
+  the cycle count and the failing address (read over SWD). Only the
+  firmware clears the reset flags (`captureResetCause`), so after a failure
+  they stay set and every later reset tests again. That matters: the SBC
+  resets the MCU by its pin whenever the driver starts (`configure_robot`),
+  and must not boot the firmware on bad RAM; with good RAM (or after a
+  reflash through the bootloader) the repeated test passes and it boots.
   Halted, the MCU blinks the red status LED at ~5 Hz (`FAULT_LED_PIN`,
   passed per board by `add_firmware`), the only signal possible without
   RAM; the SBC sees no answer (`configure_robot`: "No response").
@@ -1057,9 +1059,10 @@ scope and land in regular SRAM.
   write that does not stick cannot loop; "Brown-out reset level could not
   be set" is reported then, and the next reset of another kind tries again.
 
-HW-tested on ROSbot 3 over SWD (2026-12-08): RAM test pass and an injected
-fault at 0x20000100 (halt, LED blinking, still halted after the
-`configure_robot` reset), a `.bin` with one flipped byte (notice, wheels did
+HW-tested on ROSbot 3 over SWD and on XL through the snap (2026-12-08): RAM
+test pass and an injected fault at 0x20000100 (halt, LED blinking on both,
+still halted after the `configure_robot` reset; on XL a normal image
+flashed through the bootloader then booted without a power cycle), a `.bin` with one flipped byte (notice, wheels did
 not move on 9 s of commands), BOR written by the firmware after a power
 cycle (`OPTCR` 0x0FFFAAED -> 0x0FFFAAE1). XL: image CRC accepted, BOR was
 already level 3. **An ST-LINK V2 clone attached to the SWD header powers

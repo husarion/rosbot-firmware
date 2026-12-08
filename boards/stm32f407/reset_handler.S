@@ -16,12 +16,12 @@
 /* Overrides the weak Reset_Handler of the CMSIS startup file. After a
  * power-on or brown-out reset it runs a March C- test over the whole SRAM
  * before anything lives there, then does what the CMSIS one does. The test
- * uses registers only. Its result goes to ram_test_status in CCM, which
- * startup never clears, so it survives the other resets: the SBC resets the
- * MCU by its pin, and that must not skip a RAM that already failed. A failed
- * RAM stops the MCU here until power is cut, before any motor pin is
+ * uses registers only. Its result goes to ram_test_status in CCM (read it
+ * over SWD). A failed RAM stops the MCU here, before any motor pin is
  * configured, with the red status LED (FAULT_LED_PIN on port E, set per
- * board in cmake/CMakeLists.txt) blinking at ~5 Hz. */
+ * board in cmake/CMakeLists.txt) blinking at ~5 Hz. The reset flags are
+ * cleared only by the firmware once it runs (or by a power cut), so after a
+ * failure every later reset, such as the SBC's pin reset, tests again. */
 
   .syntax unified
   .cpu cortex-m4
@@ -51,14 +51,8 @@ Reset_Handler:
   ldr r0, =RCC_CSR
   ldr r0, [r0]
   tst r0, #RCC_CSR_POWER_ON
-  bne ram_test
-  ldr r0, [r7]
-  ldr r1, =RAM_TEST_FAILED
-  cmp r0, r1
-  beq fault_blink
-  b data_init
+  beq data_init
 
-ram_test:
   ldr r0, =DEMCR
   ldr r1, [r0]
   orr r1, r1, #0x01000000 /* TRCENA */
@@ -87,7 +81,6 @@ ram_test:
 ram_failed:
   ldr r0, =RAM_TEST_FAILED
   str r0, [r7]
-fault_blink:
   ldr r0, =RCC_AHB1ENR
   ldr r1, [r0]
   orr r1, r1, #0x10 /* GPIOEEN */
