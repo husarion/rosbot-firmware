@@ -546,6 +546,7 @@ into positive feedback with the same result.
 | \|duty\| >= 0.6 and \|v\| < 1 rad/s | stall: blocked wheel or lost encoder | 500 ms |
 | \|duty\| >= 0.5, \|v\| > 2 rad/s, opposite signs | encoder polarity reversed | 100 ms |
 | \|v\| > 1.5 × `MAX_VELOCITY` | impossible speed: encoder glitch | 100 ms |
+| \|I\| >= 2.0 A (CSO, filtered) | overcurrent: jammed gear or overload, motor heating | 3 s (XL rev 1.2 only) |
 
 `reverse_duty` must stay above the PID's `max_brake_output` (0.3), which
 caps same-direction braking, and `stall_duty` above `min_power_to_move`
@@ -577,6 +578,20 @@ reverse-like one 15 ms. That 165 ms is the smallest margin measured: a higher
 step, a heavier payload or a soft carpet could shrink it. Against the wall
 the wheels of both robots slipped rather than stopped, so on the floor a
 stall trip needs a mechanically jammed wheel.
+
+Overcurrent uses `MotorData::current`, the filtered MAX22205 CSO reading;
+it is NaN without a sensor (ROSbot, XL rev 1.1), so the check never trips
+there, and 0 while the motor brakes, so a stale value cannot hold a trip.
+Measured on XL rev 1.2, 2026-12-08: the driver's own regulation holds a
+blocked motor at 2.26 A filtered (2.28 A peak), well below the 5.2 A the
+back-EMF model predicts at full duty, so torque is already capped at ~0.9 Nm
+and the risk left is long work at that cap. On the floor the highest
+filtered current was 1.54 A driving, 1.86 A on a 2-3 cm step and 1.75 A
+pushing a wall (the wheels slip first); the CSO tracked the back-EMF model
+within ~0.3 A. A wheel stuck at the cap is caught as a stall after 500 ms
+first; overcurrent covers a wheel that still turns. Tested with the limit
+lowered to 0.1 A, wheels in the air: tripped 3 s into the run, all wheels
+braked until the zero command.
 
 ### Task watchdog
 
