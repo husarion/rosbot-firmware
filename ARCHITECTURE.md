@@ -181,6 +181,7 @@ Layers, bottom-up:
 | `encoder/` | `EncoderInterface` + `HardwareEncoder` (STM32 timer in encoder mode, x4) |
 | `fan/` | Fan + NTC thermistor (rosbot_xl only) |
 | `fault/` | `fatalError()` and the fault/hook plumbing — see "Fatal errors" under "Patterns" |
+| `self_test/` | Start-up image CRC and BOR level; the RAM test lives in `boards/stm32f407/reset_handler.S` — see "Start-up self-tests" |
 | `imu/` | `ImuInterface` + `ImuBno055` (own BNO055 driver on `platform::I2c`: same reset/config sequence as Adafruit_BNO055 1.6.4, 46-byte data block by DMA). Also exposes on-chip calibration status/offsets, persisted via `persistent_config` — see "IMU calibration" under "Patterns" |
 | `indicator/` | Status LED state machine |
 | `led_strip/` | APA102-style LED strip over `platform::Spi` (rosbot_xl only) |
@@ -989,8 +990,10 @@ just test                     # host unit tests (CTest)
 
 ### Startup and memory
 
-`Reset_Handler` (CMSIS template) copies `.data`, clears `.bss`, calls
-`SystemInit` (FPU, `VTOR` = flash) and the static constructors. The first
+`Reset_Handler` (`boards/stm32f407/reset_handler.S`, overriding the weak
+one of the CMSIS template) runs the RAM test (see "Start-up self-tests"),
+copies `.data`, clears `.bss`, calls `SystemInit` (FPU, `VTOR` = flash)
+and the static constructors. The first
 constructor (`boardInit`, priority 101) sets NVIC priority grouping 4, runs
 `HAL_Init()` and the clock tree, so every other constructor already sees
 HAL and 168 MHz. `main()` calls `setup()`
@@ -1019,8 +1022,49 @@ newlib `malloc()`), from the end of `.bss` up to a 1 KB main stack at the top
 of RAM (and, until the scheduler starts, never past the current SP); the
 main stack serves `setup()` and, after the scheduler starts, every ISR. An
 allocation from an ISR asserts. Nothing is placed in CCM RAM, which is what lets `lib/fault` keep
-its reset marker there; DMA buffers are declared with `alignas(4)` at file
+its reset marker there (top) and the RAM test its result (bottom,
+`ram_test_status`); DMA buffers are declared with `alignas(4)` at file
 scope and land in regular SRAM.
+
+### Start-up self-tests
+
+- **RAM.** After a power-on or brown-out reset (`RCC_CSR` PORRSTF/BORRSTF),
+  `Reset_Handler` runs March C- over the 128 KB SRAM, in registers only,
+  before `.data` exists: 95.5 ms on the 16 MHz RC (measured on ROSbot 3,
+  2026-12-08). Other resets skip it, so recovery after a watchdog or
+  fault reset is not slowed. `ram_test_status` in CCM keeps "RAMP"/"RAMF",
+  the cycle count and the failing address across resets; a failed RAM
+  halts again on every later reset until power is cut. That matters: the
+  SBC resets the MCU by its pin whenever the driver starts
+  (`configure_robot`), which would otherwise boot the firmware on bad RAM.
+  Halted, the MCU blinks the red status LED at ~5 Hz (`FAULT_LED_PIN`,
+  passed per board by `add_firmware`), the only signal possible without
+  RAM; the SBC sees no answer (`configure_robot`: "No response").
+- **Image CRC.** `cmake/image_crc.py` stamps the STM32 CRC-32 of the image
+  into `.image_crc`, its last word, in both the `.elf` and the `.bin`.
+  `self_test::run()` (first thing in `setup()`) recomputes it with the CRC
+  unit. On a mismatch every motor stays braked (`MotorArray::inhibit()`,
+  shown as a motor fault and a critical HEARTBEAT) and each connection gets
+  "Firmware CRC mismatch: motors off, reflash"; the link stays up so the
+  robot can be reflashed. A gap between flash sections would be 0 in the
+  `.bin` but erased in an ELF a debugger loads, so the script fails the
+  build on one; the vector table is padded to `.text`'s 64-byte alignment
+  for that.
+- **BOR.** The option bytes ship with BOR off (reset only near 1.8 V),
+  below the 2.7 V the flash needs to program at 32-bit width
+  (`lib/persistent_config`). `self_test::run()` sets BOR level 3 (2.7 V)
+  once and resets to load it. It does not try after a software reset, so a
+  write that does not stick cannot loop; "Brown-out reset level could not
+  be set" is reported then, and the next reset of another kind tries again.
+
+HW-tested on ROSbot 3 over SWD (2026-12-08): RAM test pass and an injected
+fault at 0x20000100 (halt, LED blinking, still halted after the
+`configure_robot` reset), a `.bin` with one flipped byte (notice, wheels did
+not move on 9 s of commands), BOR written by the firmware after a power
+cycle (`OPTCR` 0x0FFFAAED -> 0x0FFFAAE1). XL: image CRC accepted, BOR was
+already level 3. **An ST-LINK V2 clone attached to the SWD header powers
+the MCU through its VCC pin**: a robot power cycle then is no power-on
+reset for the MCU, and the RAM test does not run. Unplug it to test.
 
 ### Optimisation level
 

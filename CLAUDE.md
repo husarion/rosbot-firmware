@@ -65,7 +65,9 @@ version name the snap expects and run `sudo rosbot.flash`; flash the factory
 image back afterwards. Check `diagnostics` (see ROS_API.md) and the topic
 rates. **Never command wheel motion while a cable or charger is attached**;
 wheels in the air unless the user says the robot is free on the floor.
-Flashing or resetting a robot needs the user's OK.
+Flashing or resetting a robot needs the user's OK. An ST-LINK on the SWD
+header powers the MCU, so a power cycle with it attached is no power-on
+reset (the RAM self-test does not run).
 
 ## Pre-commit and commit hygiene
 
