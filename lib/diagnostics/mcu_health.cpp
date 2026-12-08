@@ -34,8 +34,8 @@ size_t s_prev_n = 0;
 
 }  // namespace
 
-void captureResetCause(bool firmware_fault, uint8_t fault_code,
-                       uint32_t fault_pc, const char* fault_task) {
+uint16_t captureResetCause(bool firmware_fault, uint8_t fault_code,
+                           uint32_t fault_pc, const char* fault_task) {
   s_reset_cause = decodeResetCause(RCC->CSR, firmware_fault);
   RCC->CSR |= RCC_CSR_RMVF;
   if (firmware_fault) {
@@ -43,6 +43,7 @@ void captureResetCause(bool firmware_fault, uint8_t fault_code,
     s_fault_pc = fault_pc;
     std::strncpy(s_fault_task, fault_task, sizeof(s_fault_task) - 1);
   }
+  return s_reset_cause;
 }
 
 McuHealth sampleMcuHealth() {

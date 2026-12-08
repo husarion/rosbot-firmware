@@ -31,8 +31,9 @@ enum FaultCode {
   kFaultBusFault = 6,
   kFaultUsageFault = 7,
   kFaultNmi = 8,
-  kFaultClock = 9,  // clock tree did not start, or the crystal stopped
-  kFaultExit = 10,  // libc _exit()
+  kFaultClock = 9,       // clock tree did not start, or the crystal stopped
+  kFaultExit = 10,       // libc _exit()
+  kFaultTaskStall = 11,  // detail: task name (lib/watchdog)
 };
 
 // Stops every timer (motor PWM), then resets the MCU, which leaves every pin
@@ -56,7 +57,7 @@ struct FaultInfo {
   bool fault_reset;  // the last reset came from fatalError()
   uint8_t code;      // FaultCode
   uint32_t pc;       // faulting PC for the exception codes, else 0
-  char task[16];     // task name for kFaultStackOverflow
+  char task[16];     // task name for kFaultStackOverflow / kFaultTaskStall
 };
 
 // What the previous run left behind; call once at boot (clears it).

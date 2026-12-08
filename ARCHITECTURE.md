@@ -193,6 +193,7 @@ Layers, bottom-up:
 | `range/` | `RangeInterface` + `RangeVl53l0x` + `RangeArray` (rosbot only) |
 | `imu_calibration/` | Runtime calibration: session flag (LED), save request serviced from `imuTask` — see "IMU calibration" |
 | `time_base/` | `time_boot_us()` / `time_boot_ms()` — the one monotonic clock behind every MAVLink timestamp, TIMESYNC, publisher period and watchdog; safe from any task/ISR and before the scheduler. Extends the 32-bit TIM5 counter (`platform::clock::counterUs()`) to 64 bits; the counter is read before the critical section so a preempting caller is detected by the signed delta |
+| `watchdog/` | `task_watchdog`: supervisor task that feeds the IWDG only while the registered tasks keep feeding it — see "Task watchdog" under "Patterns" |
 | `mavlink/` | MAVLink stack: `MavlinkNode`, publishers/subscribers, transports, `rosbot` dialect (see "MAVLink build") |
 
 Each `*Interface` is the abstract base; the implementation file follows
@@ -229,7 +230,8 @@ BLOCKING = 1   (lowest)
 OBSERVING = 2
 SENSORS = 3
 COMMUNICATION = 4
-CONTROL = 5    (highest)
+CONTROL = 5
+SAFETY = 6     (highest; only the Watchdog task)
 ```
 
 ### rosbot tasks
@@ -242,6 +244,7 @@ CONTROL = 5    (highest)
 | MotorControl | CONTROL | 200 | Encoder + PID + PWM + current/back-EMF estimation |
 | Range | SENSORS | 10 | Read 4× VL53L0X |
 | Link | COMMUNICATION | 1000 | `g_mavlink_node.loop()` — MAVLink RX/TX, heartbeat, publishers |
+| Watchdog | SAFETY | 50 | Checks MotorControl and Link, feeds the IWDG — see "Task watchdog" |
 
 ### rosbot_xl tasks
 
@@ -253,6 +256,7 @@ CONTROL = 5    (highest)
 | MotorControl | CONTROL | 200 | same as rosbot |
 | Shutdown | OBSERVING | 3 | Detect graceful shutdown signal from power board, stop scheduler |
 | Link | COMMUNICATION | 1000 | same as rosbot |
+| Watchdog | SAFETY | 50 | same as rosbot |
 
 `Link` runs at 1000 Hz on rosbot_xl, 200 Hz on rosbot (the serial
 transport is event-driven — see "Patterns: serial transport").
@@ -522,11 +526,54 @@ The fault vectors pass the stacked exception frame to
 `fatalErrorWithCode()` leaves a 32-byte marker at the top of CCM RAM
 (0x1000FFE0), which the linker script never uses and the startup code never
 clears: a `FaultCode` (assert, stack overflow, out of heap, hard / bus /
-usage / memory-management fault, NMI, clock, exit), the faulting PC for
-exceptions and the task name for a stack overflow. On the next boot
+usage / memory-management fault, NMI, clock, exit, task stall), the faulting
+PC for exceptions and the task name for a stack overflow or a task stall. On the next boot
 `consumeFaultInfo()` reads it; the MAVLink node reports "MCU reset after a
 firmware fault" after the boot banner, and `/diagnostics` shows the cause
 (e.g. "hard fault at 0x08012e9e", resolve with `arm-none-eabi-addr2line`).
+
+### Task watchdog
+
+`lib/watchdog/` covers a hang that raises no exception: a task stuck in a
+loop, a deadlock, interrupts left masked. The timers keep generating the
+last PWM duty through all of these, and the 500 ms `MotorArray` command
+watchdog cannot help because it runs inside `MotorControl`.
+
+- Tasks are registered in `createTasks()` with the longest gap they may go
+  without `task_watchdog::feed()`: `MotorControl` 100 ms, `Link` 500 ms.
+  Each feeds once per loop iteration.
+- The `Watchdog` task (priority `SAFETY`, above everything else, 50 Hz)
+  checks every gap. A task over its limit gets
+  `fatalErrorWithCode(kFaultTaskStall, 0, name)`: timers stopped at once,
+  reset, `/diagnostics` shows "task stall in MotorControl".
+- Only while all tasks are on time does it reload the IWDG (LSI / 32,
+  reload 250). LSI is 17-47 kHz (DS8626), so the IWDG fires 170-470 ms
+  after the last reload. That covers the case where the supervisor itself
+  cannot run (masked interrupts, a stuck ISR). The boot notice is then "MCU
+  reset by the hardware watchdog" (`reset_cause` bit 8).
+- The IWDG starts in the `Watchdog` task, so every long step of `setup()`
+  (IMU calibration window up to 120 s, flash sector erase 1-3 s) is over
+  before it can fire. Once started it runs until the next reset;
+  `DBG_IWDG_STOP` freezes it while a debugger halts the core.
+- Not monitored: `LedStrip` (its idle animation blocks for seconds), `Imu`,
+  `HwMonitor`/`Battery`, `Range`, `Shutdown` (suspends itself) and the lwIP
+  task. None of them drives the motors; a dead `Link` already stops them
+  through the command watchdog.
+
+Measured on ROSbot XL (2026-12-07, wheels in the air): worst gap 5 ms for
+`MotorControl` (one 200 Hz period) and 1 ms for `Link`, idle, while driving
+and across a bridge reconnect. A busy loop injected into `MotorControl`
+ended in "MCU reset after a firmware fault"; one with interrupts masked
+ended in "MCU reset by the hardware watchdog". Flashing over the ROM
+bootloader (`rosbot.flash`) works with the IWDG running, since a reset
+stops a software-started IWDG. A 3 s halt over SWD caused no reset:
+`DBG_IWDG_STOP` holds the IWDG, and `DBG_TIM5_STOP` holds the time base, so
+the supervisor sees no gap after the resume.
+
+On ROSbot (2026-12-07, flashed and read over SWD, no bridge running) the
+worst gaps were the same, 5 ms and 1 ms, also while the SBC UART was
+flooded with random bytes at 921600 baud. Both injected hangs gave the
+expected `fault_code` 11 / task "MotorControl" and `reset_cause` 8.
 
 ### Diagnostics (`lib/diagnostics/`, ROSBOT_DIAGNOSTICS)
 

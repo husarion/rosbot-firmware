@@ -79,6 +79,7 @@ add_library(stm32f4_hal STATIC
   ${_hal}/stm32f4xx_hal_gpio.c
   ${_hal}/stm32f4xx_hal_i2c.c
   ${_hal}/stm32f4xx_hal_i2c_ex.c
+  ${_hal}/stm32f4xx_hal_iwdg.c
   ${_hal}/stm32f4xx_hal_pwr.c
   ${_hal}/stm32f4xx_hal_pwr_ex.c
   ${_hal}/stm32f4xx_hal_tim.c

@@ -22,8 +22,8 @@ typedef struct __mavlink_rosbot_diagnostics_t {
  char stack_min_task[16]; /*<  Name of the task with the smallest stack headroom.*/
  uint8_t imu_ok; /*<  1 when the IMU initialised and its last read succeeded.*/
  uint8_t range_ok; /*<  Bitmask of range sensors that initialised, bit 0 = FL.*/
- uint8_t fault_code; /*<  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit.*/
- char fault_task[16]; /*<  Task whose stack overflowed (fault_code 2).*/
+ uint8_t fault_code; /*<  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit, 11 task stalled (missed its watchdog deadline).*/
+ char fault_task[16]; /*<  Task whose stack overflowed (fault_code 2) or that stalled (fault_code 11).*/
  uint8_t flags; /*<  Bitmask: 1 battery low, 2 battery critical, 4 motor fault active, 8 power board answering, 16 Ethernet link up, 32 board has range sensors, 64 board has a power board, 128 board has Ethernet.*/
  uint8_t clock_source; /*<  What clocks the MCU: 0 unknown (older firmware), 1 crystal, 2 internal RC oscillator because the crystal did not start.*/
 } mavlink_rosbot_diagnostics_t;
@@ -121,8 +121,8 @@ typedef struct __mavlink_rosbot_diagnostics_t {
  * @param imu_ok  1 when the IMU initialised and its last read succeeded.
  * @param range_ok  Bitmask of range sensors that initialised, bit 0 = FL.
  * @param fault_pc  Program counter of the exception that caused the last firmware fault, 0 if not an exception.
- * @param fault_code  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit.
- * @param fault_task  Task whose stack overflowed (fault_code 2).
+ * @param fault_code  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit, 11 task stalled (missed its watchdog deadline).
+ * @param fault_task  Task whose stack overflowed (fault_code 2) or that stalled (fault_code 11).
  * @param flags  Bitmask: 1 battery low, 2 battery critical, 4 motor fault active, 8 power board answering, 16 Ethernet link up, 32 board has range sensors, 64 board has a power board, 128 board has Ethernet.
  * @param clock_source  What clocks the MCU: 0 unknown (older firmware), 1 crystal, 2 internal RC oscillator because the crystal did not start.
  * @return length of the message in bytes (excluding serial stream start sign)
@@ -208,8 +208,8 @@ static inline uint16_t mavlink_msg_rosbot_diagnostics_pack(uint8_t system_id, ui
  * @param imu_ok  1 when the IMU initialised and its last read succeeded.
  * @param range_ok  Bitmask of range sensors that initialised, bit 0 = FL.
  * @param fault_pc  Program counter of the exception that caused the last firmware fault, 0 if not an exception.
- * @param fault_code  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit.
- * @param fault_task  Task whose stack overflowed (fault_code 2).
+ * @param fault_code  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit, 11 task stalled (missed its watchdog deadline).
+ * @param fault_task  Task whose stack overflowed (fault_code 2) or that stalled (fault_code 11).
  * @param flags  Bitmask: 1 battery low, 2 battery critical, 4 motor fault active, 8 power board answering, 16 Ethernet link up, 32 board has range sensors, 64 board has a power board, 128 board has Ethernet.
  * @param clock_source  What clocks the MCU: 0 unknown (older firmware), 1 crystal, 2 internal RC oscillator because the crystal did not start.
  * @return length of the message in bytes (excluding serial stream start sign)
@@ -298,8 +298,8 @@ static inline uint16_t mavlink_msg_rosbot_diagnostics_pack_status(uint8_t system
  * @param imu_ok  1 when the IMU initialised and its last read succeeded.
  * @param range_ok  Bitmask of range sensors that initialised, bit 0 = FL.
  * @param fault_pc  Program counter of the exception that caused the last firmware fault, 0 if not an exception.
- * @param fault_code  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit.
- * @param fault_task  Task whose stack overflowed (fault_code 2).
+ * @param fault_code  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit, 11 task stalled (missed its watchdog deadline).
+ * @param fault_task  Task whose stack overflowed (fault_code 2) or that stalled (fault_code 11).
  * @param flags  Bitmask: 1 battery low, 2 battery critical, 4 motor fault active, 8 power board answering, 16 Ethernet link up, 32 board has range sensors, 64 board has a power board, 128 board has Ethernet.
  * @param clock_source  What clocks the MCU: 0 unknown (older firmware), 1 crystal, 2 internal RC oscillator because the crystal did not start.
  * @return length of the message in bytes (excluding serial stream start sign)
@@ -424,8 +424,8 @@ static inline uint16_t mavlink_msg_rosbot_diagnostics_encode_status(uint8_t syst
  * @param imu_ok  1 when the IMU initialised and its last read succeeded.
  * @param range_ok  Bitmask of range sensors that initialised, bit 0 = FL.
  * @param fault_pc  Program counter of the exception that caused the last firmware fault, 0 if not an exception.
- * @param fault_code  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit.
- * @param fault_task  Task whose stack overflowed (fault_code 2).
+ * @param fault_code  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit, 11 task stalled (missed its watchdog deadline).
+ * @param fault_task  Task whose stack overflowed (fault_code 2) or that stalled (fault_code 11).
  * @param flags  Bitmask: 1 battery low, 2 battery critical, 4 motor fault active, 8 power board answering, 16 Ethernet link up, 32 board has range sensors, 64 board has a power board, 128 board has Ethernet.
  * @param clock_source  What clocks the MCU: 0 unknown (older firmware), 1 crystal, 2 internal RC oscillator because the crystal did not start.
  */
@@ -738,7 +738,7 @@ static inline uint32_t mavlink_msg_rosbot_diagnostics_get_fault_pc(const mavlink
 /**
  * @brief Get field fault_code from rosbot_diagnostics message
  *
- * @return  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit.
+ * @return  Why the last firmware fault reset happened: 0 none or unknown, 1 assert, 2 stack overflow, 3 out of heap, 4 hard fault, 5 memory-management fault, 6 bus fault, 7 usage fault, 8 NMI, 9 clock failure (did not start, or the crystal stopped), 10 libc exit, 11 task stalled (missed its watchdog deadline).
  */
 static inline uint8_t mavlink_msg_rosbot_diagnostics_get_fault_code(const mavlink_message_t* msg)
 {
@@ -748,7 +748,7 @@ static inline uint8_t mavlink_msg_rosbot_diagnostics_get_fault_code(const mavlin
 /**
  * @brief Get field fault_task from rosbot_diagnostics message
  *
- * @return  Task whose stack overflowed (fault_code 2).
+ * @return  Task whose stack overflowed (fault_code 2) or that stalled (fault_code 11).
  */
 static inline uint16_t mavlink_msg_rosbot_diagnostics_get_fault_task(const mavlink_message_t* msg, char *fault_task)
 {
