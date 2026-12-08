@@ -26,8 +26,9 @@ class CriticalStateReporter {
     const bool driver_fault = g_motors.hasDriverFault();
     const MotorArray::WheelFaultInfo wheel = g_motors.wheelFault();
     const bool battery_critical = g_battery->isCritical();
-    g_mavlink_node.setCritical(
-        driver_fault || wheel.fault != WheelFault::kNone || battery_critical);
+    g_mavlink_node.setCritical(driver_fault ||
+                               wheel.fault != WheelFault::kNone ||
+                               battery_critical || g_motors.isInhibited());
     report(motor_fault_, driver_fault, "Motor driver fault");
     reportWheel(wheel);
     report(battery_critical_, battery_critical, "Battery critical");

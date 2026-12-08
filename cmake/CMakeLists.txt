@@ -72,6 +72,7 @@ add_link_options(
   -Wl,--warn-common
   -Wl,--print-memory-usage)
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 include(dependencies.cmake)
 
 set(WARNINGS
@@ -122,11 +123,12 @@ target_compile_options(fw_ethernet PRIVATE ${WARNINGS})
 
 # HSE_HZ: the board's crystal; the clock tree and HAL's clock math need it.
 function(add_firmware name)
-  cmake_parse_arguments(ARG "" "HSE_HZ" "OBJECTS" ${ARGN})
+  cmake_parse_arguments(ARG "" "HSE_HZ;FAULT_LED_PIN" "OBJECTS" ${ARGN})
   file(GLOB _src CONFIGURE_DEPENDS ${REPO_ROOT}/src/${name}/*.cpp)
   add_executable(${name} ${_src} ${BOARD_DIR}/system.cpp
-                 ${STM32F4_CLOCK_SOURCES})
-  target_compile_definitions(${name} PRIVATE HSE_VALUE=${ARG_HSE_HZ}U)
+                 ${BOARD_DIR}/reset_handler.S ${STM32F4_CLOCK_SOURCES})
+  target_compile_definitions(${name} PRIVATE HSE_VALUE=${ARG_HSE_HZ}U
+                                           FAULT_LED_PIN=${ARG_FAULT_LED_PIN})
   set_target_properties(${name} PROPERTIES SUFFIX ".elf")
   target_link_libraries(${name} PRIVATE fw_common ${ARG_OBJECTS})
   target_compile_options(${name} PRIVATE ${WARNINGS})
@@ -136,11 +138,14 @@ function(add_firmware name)
   set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS
     ${BOARD_DIR}/STM32F407ZGTx_FLASH.ld)
   add_custom_command(TARGET ${name} POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:${name}>
-            $<TARGET_FILE_DIR:${name}>/${name}.bin
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/image_crc.py
+            --objcopy ${CMAKE_OBJCOPY} --nm ${CMAKE_NM}
+            --objdump ${CMAKE_OBJDUMP}
+            $<TARGET_FILE:${name}> $<TARGET_FILE_DIR:${name}>/${name}.bin
     COMMAND ${CMAKE_SIZE} $<TARGET_FILE:${name}>
     VERBATIM)
 endfunction()
 
-add_firmware(rosbot HSE_HZ 8000000)  # CORE2 v1.3+ Q1, measured on HW
-add_firmware(rosbot_xl HSE_HZ 24000000 OBJECTS fw_ethernet)  # Digital Board Q1
+# FAULT_LED_PIN: the red status LED, PEx (include/<board>/config.hpp RED_LED).
+add_firmware(rosbot HSE_HZ 8000000 FAULT_LED_PIN 2)  # CORE2 v1.3+ Q1, measured on HW
+add_firmware(rosbot_xl HSE_HZ 24000000 FAULT_LED_PIN 4 OBJECTS fw_ethernet)  # Digital Board Q1

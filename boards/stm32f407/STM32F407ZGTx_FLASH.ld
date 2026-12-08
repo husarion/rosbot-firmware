@@ -16,11 +16,15 @@
 /* STM32F407ZGT6. Flash sector 11 (0x080E0000, 128 KB) belongs to
  * lib/persistent_config, so the image ends at the sector 10 boundary.
  * CCM RAM holds nothing: startup never clears it and lib/fault keeps its
- * reset marker at its top. */
+ * reset marker at its top. Its bottom holds the startup RAM test result
+ * (boards/stm32f407/reset_handler.S). The image ends with .image_crc, which
+ * cmake/image_crc.py fills after the link (lib/self_test checks it). */
 
 ENTRY(Reset_Handler)
 
 _estack = ORIGIN(RAM) + LENGTH(RAM);
+
+ram_test_status = ORIGIN(CCMRAM);
 
 _Min_Heap_Size = 0x200;
 _Min_Stack_Size = 0x400;
@@ -38,7 +42,9 @@ SECTIONS
   {
     . = ALIGN(4);
     KEEP(*(.isr_vector))
-    . = ALIGN(4);
+    /* .text is 64-byte aligned. Padding inside the section is written by
+     * every loader, a gap between sections is not (cmake/image_crc.py). */
+    . = ALIGN(64);
   } >FLASH
 
   .text :
@@ -123,6 +129,13 @@ SECTIONS
     . = ALIGN(4);
     _edata = .;
   } >RAM AT> FLASH
+
+  _image_crc_lma = ALIGN(LOADADDR(.data) + SIZEOF(.data), 4);
+  .image_crc _image_crc_lma : AT(_image_crc_lma)
+  {
+    _image_crc = .;
+    KEEP(*(.image_crc))
+  } >FLASH
 
   . = ALIGN(4);
   .bss :

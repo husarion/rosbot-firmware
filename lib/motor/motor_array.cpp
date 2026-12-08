@@ -107,8 +107,8 @@ void MotorArray::update() {
       // update(dt, false) brakes, which zeroes the target and the PID every
       // cycle: setpoints that arrive during a fault are dropped, and the
       // wheels move again only on a fresh one, without a stale integral.
-      motors_[i]->update(dt,
-                         !driver_fault && !wheel_fault && !isWatchdogExpired());
+      motors_[i]->update(dt, !driver_fault && !wheel_fault && !isInhibited() &&
+                                 !isWatchdogExpired());
       const auto d = motors_[i]->getData();
       if (!wheel_fault) wheel_fault = updateWheelLatch(i, d, now_ms);
       data_.position[i] = d.position;
