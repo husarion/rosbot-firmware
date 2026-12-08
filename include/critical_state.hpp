@@ -64,6 +64,8 @@ class CriticalStateReporter {
         return "reversed (encoder)";
       case WheelFault::kOverspeed:
         return "overspeed (encoder)";
+      case WheelFault::kOvercurrent:
+        return "overcurrent";
       default:
         return "";
     }

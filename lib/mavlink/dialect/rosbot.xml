@@ -91,7 +91,7 @@
       <field type="uint16_t" name="stack_min_free" units="bytes">Smallest stack headroom of any task since boot.</field>
       <field type="uint16_t[4]" name="range_timeouts">Range sensor reads that timed out, order FL, FR, RL, RR (ROSbot; zero elsewhere).</field>
       <field type="uint16_t[2]" name="i2c_recoveries">I2C bus resets after faults: IMU bus, sensor/EEPROM bus.</field>
-      <field type="uint16_t" name="motor_faults">Motor fault events: driver nFAULT asserted, or the wheel monitor tripped (stall, reversed or impossible encoder speed).</field>
+      <field type="uint16_t" name="motor_faults">Motor fault events: driver nFAULT asserted, or the wheel monitor tripped (stall, reversed or impossible encoder speed, overcurrent).</field>
       <field type="uint16_t" name="link_reconnects">Times the bridge connection was (re)established.</field>
       <field type="char[16]" name="stack_min_task">Name of the task with the smallest stack headroom.</field>
       <field type="uint8_t" name="imu_ok">1 when the IMU initialised and its last read succeeded.</field>

@@ -138,7 +138,8 @@ bool MotorArray::updateFaultLatch(uint32_t now_ms) {
 
 bool MotorArray::updateWheelLatch(size_t i, const MotorData& d,
                                   uint32_t now_ms) {
-  const WheelFault fault = monitors_[i].update(d.duty, d.velocity, now_ms);
+  const WheelFault fault =
+      monitors_[i].update(d.duty, d.velocity, d.current, now_ms);
   if (fault == WheelFault::kNone) return false;
   wheel_fault_motor_.store(static_cast<uint8_t>(i), std::memory_order_relaxed);
   wheel_fault_.store(fault, std::memory_order_relaxed);

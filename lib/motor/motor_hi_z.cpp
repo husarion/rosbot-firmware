@@ -43,6 +43,7 @@ MotorData MotorHiZ::getData() const {
   d.effort = current_effort_.load(std::memory_order_relaxed);
   d.target_velocity = target_velocity_.load(std::memory_order_relaxed);
   d.duty = duty_.load(std::memory_order_relaxed);
+  if (hasCurrentSensor()) d.current = current_.load(std::memory_order_relaxed);
   return d;
 }
 
@@ -89,6 +90,8 @@ void MotorHiZ::applyPWM(float duty) {
 
   if (std::fabs(duty) < 0.01f) {
     duty_.store(0.0f, std::memory_order_relaxed);
+    current_filtered_ = 0.0f;
+    current_.store(0.0f, std::memory_order_relaxed);
     setMode(Mode::Brake);
     return;
   }
@@ -98,10 +101,7 @@ void MotorHiZ::applyPWM(float duty) {
 
   pwm_.setCompare(static_cast<uint32_t>(std::fabs(duty) * pwm_.period()));
 
-  const bool has_sensor = !current_sense_disabled_ &&
-                          cfg_.current_sense.has_value() &&
-                          cfg_.current_per_volt > 0.0f;
-  if (has_sensor) {
+  if (hasCurrentSensor()) {
     sampleCurrent();
   } else {
     estimateCurrent(duty);
@@ -115,6 +115,12 @@ void MotorHiZ::sampleCurrent() {
   // commanded direction.
   if (current_mode_ == Mode::Reverse) i = -i;
   applyCurrentSample(i);
+  current_.store(current_filtered_, std::memory_order_relaxed);
+}
+
+bool MotorHiZ::hasCurrentSensor() const {
+  return !current_sense_disabled_ && cfg_.current_sense.has_value() &&
+         cfg_.current_per_volt > 0.0f;
 }
 
 void MotorHiZ::estimateCurrent(float duty) {
@@ -152,6 +158,7 @@ void MotorHiZ::setVelocity(float vel) {
 void MotorHiZ::setNeutral() {
   target_velocity_.store(0.0f, std::memory_order_relaxed);
   current_filtered_ = 0.0f;
+  current_.store(0.0f, std::memory_order_relaxed);
   duty_.store(0.0f, std::memory_order_relaxed);
   setMode(Mode::Neutral);
   pid_.reset();
@@ -161,6 +168,7 @@ void MotorHiZ::brake() {
   target_velocity_.store(0.0f, std::memory_order_relaxed);
   current_effort_.store(0.0f, std::memory_order_relaxed);
   current_filtered_ = 0.0f;
+  current_.store(0.0f, std::memory_order_relaxed);
   duty_.store(0.0f, std::memory_order_relaxed);
   setMode(Mode::Brake);
   pid_.reset();
