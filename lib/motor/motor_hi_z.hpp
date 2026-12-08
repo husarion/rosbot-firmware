@@ -91,6 +91,7 @@ class MotorHiZ : public MotorInterface {
 
   std::atomic<float> target_velocity_{0.0f};
   std::atomic<float> current_effort_{0.0f};
+  std::atomic<float> duty_{0.0f};
   Mode current_mode_ = Mode::Neutral;
   bool current_sense_disabled_ = false;
   float current_filtered_ = 0.0f;  // EMA state for I_motor [A]

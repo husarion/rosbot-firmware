@@ -21,6 +21,7 @@
 #include "freertos.hpp"
 #include "motor_interface.hpp"
 #include "pin.hpp"
+#include "wheel_monitor.hpp"
 
 #define MAX_NUM_MOTORS 4
 
@@ -45,11 +46,10 @@ class MotorArray {
  public:
   static constexpr uint32_t WATCHDOG_TIMEOUT_MS = 500;
 
-  MotorArray() = default;
-
   /// Motors beyond MAX_NUM_MOTORS are ignored.
-  explicit MotorArray(etl::span<MotorInterface* const> motors,
-                      etl::span<const DriverGroupConfig> drivers = {});
+  MotorArray(etl::span<MotorInterface* const> motors,
+             const WheelMonitorConfig& wheel_monitor,
+             etl::span<const DriverGroupConfig> drivers = {});
 
   /// Init driver pins + all motors.
   void init();
@@ -61,15 +61,31 @@ class MotorArray {
   void enableDrivers();
   void disableDrivers();
   bool checkFaults() const;
-  /// Latched nFAULT: set after kFaultAssertCycles consecutive control cycles,
-  /// cleared kFaultClearMs after the pin releases.
-  // Times the fault latch was set since boot.
+  // Times either fault latch was set since boot.
   uint32_t faultEvents() const {
     return fault_events_.load(std::memory_order_relaxed);
   }
 
-  bool hasFault() const {
+  /// Latched nFAULT: set after kFaultAssertCycles consecutive control cycles,
+  /// cleared kFaultClearMs after the pin releases.
+  bool hasDriverFault() const {
     return fault_latched_.load(std::memory_order_relaxed);
+  }
+
+  struct WheelFaultInfo {
+    WheelFault fault;
+    uint8_t motor;  // index into the motor span
+  };
+  /// Latched wheel monitor fault (stall, reverse, overspeed): brakes every
+  /// wheel until a command with all velocities zero arrives, so the robot
+  /// never drives off again on its own.
+  WheelFaultInfo wheelFault() const {
+    return {wheel_fault_.load(std::memory_order_relaxed),
+            wheel_fault_motor_.load(std::memory_order_relaxed)};
+  }
+
+  bool hasFault() const {
+    return hasDriverFault() || wheelFault().fault != WheelFault::kNone;
   }
   bool isDriversEnabled() const {
     return drivers_enabled_.load(std::memory_order_relaxed);
@@ -120,6 +136,13 @@ class MotorArray {
   uint32_t last_fault_ms_ = 0;
   std::atomic<bool> fault_latched_{false};
   std::atomic<uint32_t> fault_events_{0};
+
+  // wheel monitor latch
+  bool updateWheelLatch(size_t i, const MotorData& d, uint32_t now_ms);
+  WheelMonitor monitors_[MAX_NUM_MOTORS];
+  std::atomic<WheelFault> wheel_fault_{WheelFault::kNone};
+  std::atomic<uint8_t> wheel_fault_motor_{0};
+  std::atomic<bool> zero_command_seen_{false};
 
   // FreeRTOS
   SemaphoreHandle_t mutex_ = nullptr;

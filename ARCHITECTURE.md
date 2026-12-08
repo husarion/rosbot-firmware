@@ -268,12 +268,13 @@ without `setVelocities()` (in `feedWatchdog()`).
 `MotorArray::update()` also latches driver nFAULT (2 consecutive cycles
 low → brake + `resetController()` every cycle, cleared 500 ms after the pin
 releases). Only ROSbot 3 has driver groups; DRV8870 / MAX22205 on rosbot_xl
-have no nSLEEP/nFAULT wired to the MCU. The `Link` task's
+have no nSLEEP/nFAULT wired to the MCU. A second latch comes from the wheel
+monitor (see "Wheel monitor" under "Patterns"). The `Link` task's
 `CriticalStateReporter` turns a latched fault or a critical battery into
 `MAV_STATE_CRITICAL` in HEARTBEAT plus one STATUSTEXT per transition (the
 bridge does not read `system_status` yet, so on the ROS side only the
 STATUSTEXT log shows it); the
-status LED shows SOS for a driver fault. A critical battery only signals —
+status LED shows SOS for either motor fault. A critical battery only signals —
 the percentage is a linear map of one voltage sample, so it does not stop
 the motors.
 
@@ -531,6 +532,51 @@ PC for exceptions and the task name for a stack overflow or a task stall. On the
 `consumeFaultInfo()` reads it; the MAVLink node reports "MCU reset after a
 firmware fault" after the boot banner, and `/diagnostics` shows the cause
 (e.g. "hard fault at 0x08012e9e", resolve with `arm-none-eabi-addr2line`).
+
+### Wheel monitor
+
+`lib/motor/wheel_monitor.hpp` cross-checks, per wheel and every control
+cycle, the PWM duty the PID applied (`MotorData::duty`) against the encoder
+velocity. Without it a lost encoder reads 0, the PID winds up to full PWM
+and the wheel runs at full speed for good; a swapped encoder turns the loop
+into positive feedback with the same result.
+
+| Condition | Meaning | Holds for |
+|---|---|---|
+| \|duty\| >= 0.6 and \|v\| < 1 rad/s | stall: blocked wheel or lost encoder | 500 ms |
+| \|duty\| >= 0.5, \|v\| > 2 rad/s, opposite signs | encoder polarity reversed | 100 ms |
+| \|v\| > 1.5 × `MAX_VELOCITY` | impossible speed: encoder glitch | 100 ms |
+
+`reverse_duty` must stay above the PID's `max_brake_output` (0.3), which
+caps same-direction braking, and `stall_duty` above `min_power_to_move`
+(0.3); both are `static_assert`ed in the board configs. A trip latches in
+`MotorArray`: every wheel brakes (one wheel braking alone would steer a
+diff/mecanum base), `motor_faults` counts it, the `motor fault` flag is set
+and a STATUSTEXT names the wheel ("Wheel fault fl_wheel_joint: stall/encoder
+lost"). Only a `setVelocities()` with all four targets 0 clears it, so the
+robot never drives off again by itself; a fault that persists trips again on
+the next motion.
+
+Measured 2026-12-07, wheels in the air, a ROS sequence of full-speed runs,
+hard reversals, spins and crawls (3 rounds): the longest stall-like stretch
+was 15 ms (ROSbot) and 0 ms (XL), the longest reverse-like one 5 ms and 0 ms;
+the diff/mecanum controllers ramp the setpoint, so even a reversal never
+drives full PWM against the motion for long. Top wheel speed 31.4 rad/s
+(ROSbot, `MAX_VELOCITY` 30) and 23.4 rad/s (XL, 23). Injected faults on the
+`fl` wheel on both robots: an encoder forced to 0 tripped "stall/encoder
+lost"; a negated encoder tripped "reversed", with the wheel peaking at 19
+(XL) / 31 (ROSbot) rad/s and standing still ~260 ms after it started; all
+four wheels stayed braked until the zero command.
+
+On the floor (2026-12-08) the same sequence, a 2-3 cm step at 0.2 and
+0.05 m/s, and 3 s of pushing a wall never tripped. XL never reached a
+stall-like or reverse-like state (peak duty 0.75, 14 rad/s). ROSbot reached
+100 % duty; its longest stall-like stretch was 165 ms, crawling onto the
+step (the PID winds up while the wheel waits at the edge), and the longest
+reverse-like one 15 ms. That 165 ms is the smallest margin measured: a higher
+step, a heavier payload or a soft carpet could shrink it. Against the wall
+the wheels of both robots slipped rather than stopped, so on the floor a
+stall trip needs a mechanically jammed wheel.
 
 ### Task watchdog
 

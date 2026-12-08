@@ -367,6 +367,19 @@ inline constexpr PIDConfig pid_config = {
     .max_brake_output = 0.3f,  // allow up to 30% reverse PWM for braking
 };
 
+// Measured worst cases: see ARCHITECTURE.md "Wheel monitor".
+inline constexpr WheelMonitorConfig wheel_monitor_config = {
+    .stall_duty = 0.6f,
+    .stall_velocity = 1.0f,
+    .reverse_duty = 0.5f,
+    .reverse_velocity = 2.0f,
+    .overspeed_velocity = 1.5f * MAX_VELOCITY,
+    .stall_trip_ms = 500,
+    .encoder_trip_ms = 100,
+};
+static_assert(wheel_monitor_config.reverse_duty > pid_config.max_brake_output,
+              "braking against the motion must not read as a reversed wheel");
+
 // ───────── Ethernet ─────────
 // Netmask and gateway as Arduino's Ethernet.begin(mac, ip) derived them.
 inline constexpr ethernet::Config ETHERNET_CONFIG = {

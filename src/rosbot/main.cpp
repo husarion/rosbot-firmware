@@ -65,7 +65,7 @@ static RangeInterface* range_sensors[] = {&range_fl, &range_fr, &range_rl,
 BatteryInterface* g_battery = &battery_adc;
 ImuInterface* g_imu = &imu_bno055;
 LedIndicator g_indicator(led_status_config);
-MotorArray g_motors(motors, driver_groups);
+MotorArray g_motors(motors, wheel_monitor_config, driver_groups);
 RangeArray g_ranges(range_sensors);
 
 // Resolved once by resolveBootAction() at the very start of setup(),
