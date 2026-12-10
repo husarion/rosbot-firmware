@@ -275,6 +275,13 @@ cycle. `MotorControl` publishes it as a `std::atomic<bool>`; `LedStrip`
 only loads it, and the idle animation checks it between steps, so the
 moving animation starts at most ~0.6 s after motion (the idle's 500 ms pause).
 
+Measured on ROSbot XL rosbot-8d640d (2026-12-10): with the moving animation
+having run (the FPU and newlib `sinf`/`expf` now used in `LedStrip`), the
+smallest stack headroom in `/diagnostics` was 396 B in `HwMonitor`, so
+`LedStrip` (`Stack::M`) keeps at least 396 B. Checked by eye on the same
+robot: the moving animation appears on motion with frames stopped, the idle
+animation returns after the hold, and fresh ROS frames win.
+
 `Link` runs at 1000 Hz on rosbot_xl, 200 Hz on rosbot (the serial
 transport is event-driven — see "Patterns: serial transport").
 

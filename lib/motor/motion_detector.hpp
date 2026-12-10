@@ -17,8 +17,8 @@
 #include <cmath>
 #include <cstdint>
 
-// The robot counts as moving while any wheel has a non-zero setpoint or
-// turns, and for kHoldMs after the last such sample.
+// The robot counts as moving while any wheel has a non-zero setpoint it may
+// drive or turns, and for kHoldMs after the last such sample.
 class MotionDetector {
  public:
   // [rad/s] Above one encoder tick per 5 ms control cycle after the low-pass
@@ -27,8 +27,11 @@ class MotionDetector {
   static constexpr float kSpeedThreshold = 0.5f;
   static constexpr uint32_t kHoldMs = 1000;
 
-  static bool wheelActive(float setpoint, float speed) {
-    return setpoint != 0.0f || std::fabs(speed) > kSpeedThreshold;
+  // While braking (!may_drive), target_velocity is only a stale request:
+  // MotorArray::update drops it on the next cycle.
+  static bool wheelActive(float setpoint, float speed, bool may_drive) {
+    return (may_drive && setpoint != 0.0f) ||
+           std::fabs(speed) > kSpeedThreshold;
   }
 
   bool update(bool any_wheel_active, uint32_t now_ms) {
@@ -36,7 +39,9 @@ class MotionDetector {
       seen_ = true;
       last_active_ms_ = now_ms;
     }
-    return seen_ && now_ms - last_active_ms_ < kHoldMs;
+    // Cleared once expired, or a >49.7-day pause would wrap into the hold.
+    if (seen_ && now_ms - last_active_ms_ >= kHoldMs) seen_ = false;
+    return seen_;
   }
 
  private:

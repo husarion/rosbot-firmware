@@ -247,16 +247,14 @@ void motorControlTask(void* p) {
     data.data = g_motors.getData();
     xQueueOverwrite(joint_state_queue, &data);
 
-    // A setpoint stored while the wheels brake is dropped on the next cycle.
     const bool may_drive = g_motors.isDriversEnabled() &&
                            !g_motors.hasFault() &&
                            !g_motors.isWatchdogExpired();
     bool wheel_active = false;
     for (uint8_t i = 0; i < data.data.count; ++i) {
-      const float setpoint =
-          may_drive ? g_motors[i]->getData().target_velocity : 0.0f;
       wheel_active |=
-          MotionDetector::wheelActive(setpoint, data.data.velocity[i]);
+          MotionDetector::wheelActive(g_motors[i]->getData().target_velocity,
+                                      data.data.velocity[i], may_drive);
     }
     s_moving.store(motion.update(wheel_active, time_boot_ms()),
                    std::memory_order_relaxed);
