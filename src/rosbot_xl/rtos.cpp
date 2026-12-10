@@ -16,6 +16,7 @@
 
 #include <lwip/tcp.h>
 
+#include <atomic>
 #include <cstring>
 
 #include "animations/led_animations.hpp"
@@ -30,6 +31,7 @@
 #include "led_strip.hpp"
 #include "mavlink_node.hpp"
 #include "mavlink_types.hpp"
+#include "motion_detector.hpp"
 #include "motor_array.hpp"
 #include "ntc.hpp"
 #include "power_board.hpp"
@@ -74,6 +76,8 @@ constexpr uint32_t kMotorControlMaxGapMs = 100;
 constexpr uint32_t kLinkMaxGapMs = 500;
 task_watchdog::Id s_wd_motor_control;
 task_watchdog::Id s_wd_link;
+// Written by MotorControl, read by LedStrip.
+std::atomic<bool> s_moving{false};
 }  // namespace
 
 void createTasks() {
@@ -184,7 +188,10 @@ void ledStripTask(void* p) {
   TickType_t last_idle_change = 0;
   int idle_state = 0;
   bool reset = true;
-  IdleAnimation idle_animation;
+  bool moving_shown = false;
+  uint32_t moving_start_ms = 0;
+  IdleAnimation idle_animation(
+      [] { return s_moving.load(std::memory_order_relaxed); });
 
   while (true) {
     TickType_t now = xTaskGetTickCount();
@@ -195,8 +202,19 @@ void ledStripTask(void* p) {
       last_msg_time = now;
       idle_state = 0;
       reset = true;
-    } else if (((now - last_msg_time) > timeout &&
-                (now - last_idle_change) > idle_period)) {
+      moving_shown = false;
+    } else if ((now - last_msg_time) > timeout &&
+               s_moving.load(std::memory_order_relaxed)) {
+      if (!moving_shown) {
+        moving_start_ms = time_boot_ms();
+        moving_shown = true;
+      }
+      showMovingFrame(g_led_strip, time_boot_ms() - moving_start_ms);
+      idle_state = 0;
+      reset = true;
+    } else if ((now - last_msg_time) > timeout &&
+               ((now - last_idle_change) > idle_period || moving_shown)) {
+      moving_shown = false;
       if (idle_state == 0) {
         idle_animation.run(g_led_strip, 0xA0, 0xA0, 0xA0, interval, reset);
         idle_state = 1;
@@ -219,6 +237,7 @@ void motorControlTask(void* p) {
   TickType_t period = taskGetPeriod(p);
   TickType_t wake_time = xTaskGetTickCount();
   JointStateStamped data = {};
+  MotionDetector motion;
 
   while (true) {
     task_watchdog::feed(s_wd_motor_control);
@@ -227,6 +246,20 @@ void motorControlTask(void* p) {
     g_motors.update();  // updates all motors, including encoders
     data.data = g_motors.getData();
     xQueueOverwrite(joint_state_queue, &data);
+
+    // A setpoint stored while the wheels brake is dropped on the next cycle.
+    const bool may_drive = g_motors.isDriversEnabled() &&
+                           !g_motors.hasFault() &&
+                           !g_motors.isWatchdogExpired();
+    bool wheel_active = false;
+    for (uint8_t i = 0; i < data.data.count; ++i) {
+      const float setpoint =
+          may_drive ? g_motors[i]->getData().target_velocity : 0.0f;
+      wheel_active |=
+          MotionDetector::wheelActive(setpoint, data.data.velocity[i]);
+    }
+    s_moving.store(motion.update(wheel_active, time_boot_ms()),
+                   std::memory_order_relaxed);
 
     vTaskDelayUntil(&wake_time, period);
   }

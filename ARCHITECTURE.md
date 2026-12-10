@@ -186,7 +186,7 @@ Layers, bottom-up:
 | `indicator/` | Status LED state machine |
 | `led_strip/` | APA102-style LED strip over `platform::Spi` (rosbot_xl only) |
 | `vl53l0x/` | Vendored Pololu VL53L0X driver (MIT, `LICENSE.txt`), bus calls on `platform::I2c`; excluded from pre-commit |
-| `motor/` | `MotorInterface`, `MotorHiZ`, `MotorArray` (Hi-Z PWM control) |
+| `motor/` | `MotorInterface`, `MotorHiZ`, `MotorArray` (Hi-Z PWM control), `MotionDetector` (moving flag for the LED strip) |
 | `persistent_config/` | Namespace + BNO055 calibration offsets, stored as one record appended to a log in flash sector 11. Appending is safe at runtime; only the 1-3 s sector erase (sector full) is deferred to a pre-scheduler `save()` — see "IMU calibration" |
 | `platform/` | Hardware access on CMSIS registers / HAL. `freertos.hpp`: the kernel headers the code uses. `i2c`: HAL I2C master at 400 kHz with a per-bus mutex; once the scheduler runs every transfer uses HAL's IT API (DMA for the IMU block read) and the task sleeps until it ends; bus recovery after faults; owns the I2C IRQs and HAL I2C callbacks. `spi`: blocking SPI master. `device.hpp`: CMSIS device header + HAL. `uart`: USART1/2/3 with DMA TX/RX, see "UART driver and DMA stream map". `analog_in`: ADC1 single-shot 10-bit reads (battery, NTC, motor current), serialized with masked IRQs. `timer`: timer clock enable / kernel clock for any TIM, and `PwmOutput` (motor PWM). `clock`: TIM5 free-running at 1 MHz (also the FreeRTOS run-time stats source, see `time_base.cpp`) (`init()` is the first line of `setup()`), `delayUs()`, `delayMs()` (blocks the task once the scheduler runs). `Pin`: constexpr GPIO (`Pin{Port::E, 2}`) with output/input/analog setup under masked IRQs, used for every pure-GPIO pin in both board configs (timer and ADC pins too, via `setAsAlternate` / `AnalogIn`); host-tested against a fake register block in `test/native_stubs/stm32f4xx.h` |
 | `pid/` | PID controller with feedforward, anti-windup, dead-zone boost |
@@ -253,11 +253,23 @@ SAFETY = 6     (highest; only the Watchdog task)
 |---|---|---|---|
 | HwMonitor | OBSERVING | 10 | Battery (via PowerBoard UART) + fan + LED status, rate-limited internally |
 | Imu | SENSORS | 100 | same as rosbot |
-| LedStrip | OBSERVING | 30 | Drain `led_strip_queue`, render via SPI; idle animation blocks for seconds |
+| LedStrip | OBSERVING | 30 | Drain `led_strip_queue`, render via SPI; without a frame for 1 s, moving animation while the robot moves, else the idle animation (blocks ~1.5 s, aborts when motion starts) |
 | MotorControl | CONTROL | 200 | same as rosbot |
 | Shutdown | OBSERVING | 3 | Detect graceful shutdown signal from power board, stop scheduler |
 | Link | COMMUNICATION | 1000 | same as rosbot |
 | Watchdog | SAFETY | 50 | same as rosbot |
+
+LED strip fallback (rosbot_xl): a frame from the SBC always wins. With no
+frame for `LED_STRIP_TIMEOUT_MS` (1 s) the strip blinks amber (RGB
+`FF 50 00`, whole strip, 2 Hz: 250 ms on / 250 ms off, starting lit)
+while the robot moves, and plays the idle animation otherwise. "Moving"
+comes from `MotionDetector` (`lib/motor/motion_detector.hpp`), fed by
+`MotorControl` after each update: any wheel with a non-zero setpoint (only
+while the wheels may drive, so a fault or the command watchdog reads as
+still) or measured speed above 0.5 rad/s, held 1 s after the last such
+cycle. `MotorControl` publishes it as a `std::atomic<bool>`; `LedStrip`
+only loads it, and the idle animation checks it between steps, so the
+amber blink starts at most ~0.6 s after motion (the idle's 500 ms pause).
 
 `Link` runs at 1000 Hz on rosbot_xl, 200 Hz on rosbot (the serial
 transport is event-driven — see "Patterns: serial transport").
@@ -617,7 +629,7 @@ watchdog cannot help because it runs inside `MotorControl`.
   (IMU calibration window up to 120 s, flash sector erase 1-3 s) is over
   before it can fire. Once started it runs until the next reset;
   `DBG_IWDG_STOP` freezes it while a debugger halts the core.
-- Not monitored: `LedStrip` (its idle animation blocks for seconds), `Imu`,
+- Not monitored: `LedStrip` (its idle animation blocks for ~1.5 s), `Imu`,
   `HwMonitor`/`Battery`, `Range`, `Shutdown` (suspends itself) and the lwIP
   task. None of them drives the motors; a dead `Link` already stops them
   through the command watchdog.

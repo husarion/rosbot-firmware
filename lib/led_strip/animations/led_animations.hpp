@@ -17,9 +17,11 @@
 #include "led_strip.hpp"
 
 /// Idle animation: expand from center outward, fading from the colour of
-/// the previous run.
+/// the previous run. Returns early once `abort` returns true.
 class IdleAnimation {
  public:
+  explicit IdleAnimation(bool (*abort)() = nullptr) : abort_(abort) {}
+
   void run(LedStrip& strip, uint8_t r, uint8_t g, uint8_t b,
            TickType_t interval_ms, bool reset = false, uint8_t fade_steps = 3) {
     TickType_t wake_time = xTaskGetTickCount();
@@ -44,8 +46,10 @@ class IdleAnimation {
         strip.setBuffer(half - 1 - i, rf, gf, bf);
         strip.setBuffer(half + i, rf, gf, bf);
         strip.show();
+        if (aborted()) return;
         vTaskDelayUntil(&wake_time, interval_ms);
       }
+      if (aborted()) return;
       if (i == 3) vTaskDelayUntil(&wake_time, pdMS_TO_TICKS(500));
     }
 
@@ -55,7 +59,22 @@ class IdleAnimation {
   }
 
  private:
+  bool aborted() const { return abort_ != nullptr && abort_(); }
+
+  bool (*abort_)();
   uint16_t prev_r_ = 0;
   uint16_t prev_g_ = 0;
   uint16_t prev_b_ = 0;
 };
+
+/// Moving warning: the whole strip blinks amber at 2 Hz, lit for the first
+/// half period.
+inline void showMovingFrame(LedStrip& strip, uint32_t elapsed_ms) {
+  constexpr uint32_t kHalfPeriodMs = 250;
+  if ((elapsed_ms / kHalfPeriodMs) % 2 == 0) {
+    strip.setColor(0xFF, 0x50, 0x00);
+  } else {
+    strip.clear();
+  }
+  strip.show();
+}
