@@ -260,16 +260,20 @@ SAFETY = 6     (highest; only the Watchdog task)
 | Watchdog | SAFETY | 50 | same as rosbot |
 
 LED strip fallback (rosbot_xl): a frame from the SBC always wins. With no
-frame for `LED_STRIP_TIMEOUT_MS` (1 s) the strip blinks amber (RGB
-`FF 50 00`, whole strip, 2 Hz: 250 ms on / 250 ms off, starting lit)
-while the robot moves, and plays the idle animation otherwise. "Moving"
+frame for `LED_STRIP_TIMEOUT_MS` (1 s) the strip plays the moving
+animation while the robot moves, and the idle animation otherwise. The
+moving animation (`showMovingFrame`) is the driver's AUTONOMOUS_ACTION look
+in orange, rendered through `setFromRGB8` like a ROS frame: front LEDs 5..12
+dim white (30 % of 255), rear 13..17 + 0..4 dim red; every 760 ms the
+centre LEDs of each segment (8, 9 and 17, 0) breathe to orange `FF 50 00`
+(amp = sin²(πt), Gaussian glow σ = 0.5 + t LEDs drifting outward). "Moving"
 comes from `MotionDetector` (`lib/motor/motion_detector.hpp`), fed by
 `MotorControl` after each update: any wheel with a non-zero setpoint (only
 while the wheels may drive, so a fault or the command watchdog reads as
 still) or measured speed above 0.5 rad/s, held 1 s after the last such
 cycle. `MotorControl` publishes it as a `std::atomic<bool>`; `LedStrip`
 only loads it, and the idle animation checks it between steps, so the
-amber blink starts at most ~0.6 s after motion (the idle's 500 ms pause).
+moving animation starts at most ~0.6 s after motion (the idle's 500 ms pause).
 
 `Link` runs at 1000 Hz on rosbot_xl, 200 Hz on rosbot (the serial
 transport is event-driven — see "Patterns: serial transport").

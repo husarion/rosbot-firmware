@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include <cmath>
+
 #include "led_strip.hpp"
 
 /// Idle animation: expand from center outward, fading from the colour of
@@ -67,14 +69,38 @@ class IdleAnimation {
   uint16_t prev_b_ = 0;
 };
 
-/// Moving warning: the whole strip blinks amber at 2 Hz, lit for the first
-/// half period.
+/// Moving warning, same look as the driver's AUTONOMOUS_ACTION animation in
+/// orange: dim white front (LEDs 5..12) and dim red rear (13..17, 0..4); the
+/// two centre LEDs of each segment breathe to orange every 760 ms, with a
+/// glow that drifts outward as it fades. Indices are logical, as in a ROS
+/// frame.
 inline void showMovingFrame(LedStrip& strip, uint32_t elapsed_ms) {
-  constexpr uint32_t kHalfPeriodMs = 250;
-  if ((elapsed_ms / kHalfPeriodMs) % 2 == 0) {
-    strip.setColor(0xFF, 0x50, 0x00);
-  } else {
-    strip.clear();
+  constexpr uint32_t kPeriodMs = 760;
+  constexpr float kPi = 3.14159265f;
+  constexpr uint8_t kWhite[3] = {255, 255, 255};
+  constexpr uint8_t kRed[3] = {255, 0, 0};
+  constexpr uint8_t kOrange[3] = {255, 80, 0};
+  constexpr float kBaseLevel = 0.3f;
+
+  const float t = static_cast<float>(elapsed_ms % kPeriodMs) / kPeriodMs;
+  const float s = std::sin(kPi * t);
+  const float amp = s * s;
+  const float sigma = 0.5f + t;
+
+  uint8_t rgb[MAX_NUM_LEDS * 3];
+  for (uint8_t i = 0; i < MAX_NUM_LEDS; ++i) {
+    const bool front = i >= 5 && i <= 12;
+    const float d = front
+                        ? std::fabs(i - 8.5f)
+                        : std::fmin(std::fabs(i - 17.5f), std::fabs(i + 0.5f));
+    const float x = std::fmax(0.0f, d - 0.5f);
+    const float k = amp * std::exp(-x * x / (2.0f * sigma * sigma));
+    const uint8_t* base = front ? kWhite : kRed;
+    for (uint8_t c = 0; c < 3; ++c) {
+      rgb[i * 3 + c] = static_cast<uint8_t>(
+          std::lround(base[c] * kBaseLevel * (1.0f - k) + kOrange[c] * k));
+    }
   }
+  strip.setFromRGB8(rgb, MAX_NUM_LEDS);
   strip.show();
 }
