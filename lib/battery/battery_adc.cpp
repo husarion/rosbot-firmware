@@ -21,7 +21,7 @@
 BatteryAdc::BatteryAdc(const BatteryAdcConfig config)
     : cfg_(config),
       soc_(SocEstimatorConfig{.num_cells = config.num_cells,
-                              .ocv = &ocv_curves::kRosbot3}) {
+                              .ocv = &ocv_curves::kRosbot3Display}) {
   voltage_factor_ = cfg_.v_ref * cfg_.correction * cfg_.divider;
 }
 
@@ -38,5 +38,6 @@ void BatteryAdc::update() {
           ? 0.0f
           : static_cast<float>(now_ms - last_update_ms_) * 0.001f;
   last_update_ms_ = now_ms;
-  data_.percentage = soc_.updateVoltageOnly(data_.voltage, dt_s);
+  data_.percentage =
+      soc_.updateVoltageOnly(data_.voltage + cfg_.soc_offset_v, dt_s);
 }

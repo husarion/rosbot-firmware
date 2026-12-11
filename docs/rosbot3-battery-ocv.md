@@ -57,3 +57,34 @@ interpolation.
 - The current is derived from the 5 W cap, not measured. A scale error moves
   the capacity but not the curve shape in SoC.
 - Only the pack voltage was read, not single cells.
+
+## In the robot
+
+The curve is the bare pack at rest. The robot reads the pack through its
+own divider while the SBC draws from it, so on ROSbot 3 (2026-12-11, pack
+just charged to 12.6 V, robot idle, factory firmware) the MCU read:
+
+| Load | MCU reading |
+|---|---|
+| SBC only, lidar and camera off | 11.96-11.98 V |
+| lidar and camera on | 11.85 V |
+
+Later the same day, with the pack nearly empty and the SBC running (sensors
+off), a multimeter at the pack terminals read 10.3 V and the MCU 10.10 V.
+
+On this curve a full pack showed ~79 % idle and ~72 % driving (11.8 V).
+Only ~0.2 V of the 0.6 V gap is the robot reading its pack low (wiring,
+divider); it is there at every SoC and is `battery_adc_config.soc_offset_v`,
+added to the reading before the curve lookup (the published voltage is not
+changed). The other ~0.4 V is a just-charged pack sagging under the SBC's
+load within minutes. That is gone lower down, so a constant 0.6 V offset
+showed the nearly empty pack as ~30 % instead of ~15 % and would have
+delayed the low-battery warning.
+
+The robot therefore looks the corrected reading up on `kRosbot3Display`:
+`kRosbot3` with 50-100 % compressed linearly to end at 4.05 V/cell
+(12.15 V). Below 50 % the two curves are the same, so the 20 % and 5 %
+warnings are unchanged. A full pack shows ~100 % idle, ~96 % with lidar and
+camera, ~93 % driving; between 50 and 100 % the percentage falls more slowly
+than the charge used. Divider tolerance (±1 %) can move another robot by
+±0.1 V.
