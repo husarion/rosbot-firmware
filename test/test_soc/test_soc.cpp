@@ -75,6 +75,26 @@ void test_rosbot3_curve_matches_measurement() {
                            SocEstimator::ocvToSoc(10.84f / 3, c));
 }
 
+void test_rosbot3_display_curve_stretches_only_the_top() {
+  const OcvCurve& shown = ocv_curves::kRosbot3Display;
+  const OcvCurve& measured = ocv_curves::kRosbot3;
+  for (size_t i = 1; i < shown.n; ++i) {
+    TEST_ASSERT_TRUE(shown.cell_v[i] > shown.cell_v[i - 1]);
+  }
+  for (float pack_v = 9.6f; pack_v <= 11.18f; pack_v += 0.1f) {
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f,
+                             SocEstimator::ocvToSoc(pack_v / 3, measured),
+                             SocEstimator::ocvToSoc(pack_v / 3, shown));
+  }
+  // MCU readings + 0.2 V offset, 2026-12-11: full pack idle, full pack
+  // driving, nearly empty pack.
+  TEST_ASSERT_EQUAL_FLOAT(1.0f, SocEstimator::ocvToSoc(12.17f / 3, shown));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.93f,
+                           SocEstimator::ocvToSoc(12.0f / 3, shown));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.14f,
+                           SocEstimator::ocvToSoc(10.3f / 3, shown));
+}
+
 void test_estimator_uses_configured_curve() {
   SocEstimatorConfig c;
   c.ocv = &ocv_curves::kRosbotXl;
@@ -184,6 +204,7 @@ int main() {
   RUN_TEST(test_curve_endpoints_and_monotonic);
   RUN_TEST(test_rosbot_xl_curve_matches_measurement);
   RUN_TEST(test_rosbot3_curve_matches_measurement);
+  RUN_TEST(test_rosbot3_display_curve_stretches_only_the_top);
   RUN_TEST(test_estimator_uses_configured_curve);
   RUN_TEST(test_first_sample_initialises_from_ocv);
   RUN_TEST(test_load_step_does_not_jump);
