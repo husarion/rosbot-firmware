@@ -263,7 +263,7 @@ SAFETY = 6     (highest; only the Watchdog task)
 transport is event-driven — see "Patterns: serial transport").
 
 Queue depths are 1 (`xQueueOverwrite`) for telemetry — newest sample
-wins, no buffering. Watchdog on `MotorArray` stops motors after 500 ms
+wins, no buffering. Watchdog on `MotorArray` stops motors after 300 ms
 without `setVelocities()` (in `feedWatchdog()`).
 
 `MotorArray::update()` also latches driver nFAULT (2 consecutive cycles
@@ -1206,7 +1206,7 @@ CONNECTED      send HEARTBEAT 1 Hz, TIMESYNC right away and then 0.5 Hz,
                 telemetry at the rates below; if no peer HEARTBEAT for
                 3 s → DISCONNECTED
 DISCONNECTED   reset → WAITING (motor watchdog already stopped wheels
-                500 ms after the last command)
+                300 ms after the last command)
 ```
 
 ### Time synchronization

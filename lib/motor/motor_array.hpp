@@ -44,7 +44,9 @@ struct MotorsData {
 /// Pattern identical to RangeArray.
 class MotorArray {
  public:
-  static constexpr uint32_t WATCHDOG_TIMEOUT_MS = 500;
+  // Worst gap between wheel commands measured on ROSbot XL under full CPU
+  // load was 78 ms (docs/safety.md, 2026-12-11).
+  static constexpr uint32_t WATCHDOG_TIMEOUT_MS = 300;
 
   /// Motors beyond MAX_NUM_MOTORS are ignored.
   MotorArray(etl::span<MotorInterface* const> motors,
