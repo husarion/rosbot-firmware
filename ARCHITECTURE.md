@@ -1076,7 +1076,8 @@ reset for the MCU, and the RAM test does not run. Unplug it to test.
 ### Firmware identity
 
 `firmware_id::init()` (right after `self_test::run()`) hashes the whole
-image, which equals `sha256sum` of the flashed `.bin`. The first 6 bytes go
+image, which equals `sha256sum` of the flashed `.bin` (56 ms for the 164 KB
+XL image, before the scheduler; HW, ROSbot XL, 2026-12-11). The first 6 bytes go
 into the boot banner (`rosbot_xl v2.5.0 mavlink sha256:1a2b3c4d5e6f`), all 32
 into ROSBOT_FIRMWARE_ID, sent on each connection and every 5 s together with
 the power board image hash (PB firmware v1.2.0+, cmd 3). The bridge compares
