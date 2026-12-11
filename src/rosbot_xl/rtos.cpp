@@ -131,10 +131,10 @@ void hwMonitorTask(void* p) {
         power_board.requestBatteryState();
         last_battery_ms = now_ms;
         last_request_ms = now_ms;
-        board_info_pending = !power_board.boardInfo().isValid();
+        board_info_pending = power_board.needsInfo();
         break;
       case PbRequest::BoardInfo:
-        power_board.requestBoardInfo();
+        power_board.requestInfo();
         last_request_ms = now_ms;
         board_info_pending = false;
         break;

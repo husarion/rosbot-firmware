@@ -49,6 +49,8 @@
 #                               husarion/rosbot_ros, husarion/rosbot_mavlink_bridge-release,
 #                               and husarion/rosdistro (fork of ros/rosdistro).
 #   HUSARION_BOT_PRIVATE_KEY  — PEM-encoded private key for that App.
+#   ROSBOT_FW_RELEASE_KEY     — 32 hex digits, signs the images (ARCHITECTURE.md
+#                               "Firmware identity"). Husarion support keeps a copy.
 #   See https://docs.github.com/apps for App + installation setup.
 # ============================================================================
 
@@ -254,7 +256,15 @@ jobs:
           gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
 
       - name: Build release images
+        env:
+          # Signs the images (cmake/image_crc.py); without it every robot
+          # would record the release as a non-release build.
+          ROSBOT_FW_RELEASE_KEY: ${{ secrets.ROSBOT_FW_RELEASE_KEY }}
         run: |
+          if [ -z "${ROSBOT_FW_RELEASE_KEY}" ]; then
+            echo "::error::Repository secret ROSBOT_FW_RELEASE_KEY is not set"
+            exit 1
+          fi
           cmake -S cmake --preset release
           cmake --build build/release
 

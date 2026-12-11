@@ -181,6 +181,7 @@ Layers, bottom-up:
 | `encoder/` | `EncoderInterface` + `HardwareEncoder` (STM32 timer in encoder mode, x4) |
 | `fan/` | Fan + NTC thermistor (rosbot_xl only) |
 | `fault/` | `fatalError()` and the fault/hook plumbing — see "Fatal errors" under "Patterns" |
+| `firmware_id/` | SHA-256 of the running image (boot banner, ROSBOT_FIRMWARE_ID), release tag check and the image history in flash sector 10 — see "Firmware identity" |
 | `self_test/` | Start-up image CRC and BOR level; the RAM test lives in `boards/stm32f407/reset_handler.S` — see "Start-up self-tests" |
 | `imu/` | `ImuInterface` + `ImuBno055` (own BNO055 driver on `platform::I2c`: same reset/config sequence as Adafruit_BNO055 1.6.4, 46-byte data block by DMA). Also exposes on-chip calibration status/offsets, persisted via `persistent_config` — see "IMU calibration" under "Patterns" |
 | `indicator/` | Status LED state machine |
@@ -1015,9 +1016,12 @@ synchronization").
 `SysTick_Handler` increments `HAL_GetTick()` and, once the scheduler runs,
 calls the FreeRTOS tick.
 
-Flash: the image may use sectors 0–10 (896 KB); sector 11 belongs to
-`lib/persistent_config`, and the linker script fails the link if the image
-grows into it. RAM: one heap for libc and FreeRTOS (`pvPortMalloc()` is
+Flash: the image may use sectors 0–9 (768 KB); sector 10 belongs to
+`lib/firmware_id` and sector 11 to `lib/persistent_config`, and the linker
+script fails the link if the image grows into them. Normal flashing
+(`stm32flash -w`) erases only the sectors the image covers, so both survive
+it; only a mass erase (SWD, or `stm32flash -k` after a read-protected chip)
+clears them. RAM: one heap for libc and FreeRTOS (`pvPortMalloc()` is
 newlib `malloc()`), from the end of `.bss` up to a 1 KB main stack at the top
 of RAM (and, until the scheduler starts, never past the current SP); the
 main stack serves `setup()` and, after the scheduler starts, every ISR. An
@@ -1068,6 +1072,31 @@ cycle (`OPTCR` 0x0FFFAAED -> 0x0FFFAAE1). XL: image CRC accepted, BOR was
 already level 3. **An ST-LINK V2 clone attached to the SWD header powers
 the MCU through its VCC pin**: a robot power cycle then is no power-on
 reset for the MCU, and the RAM test does not run. Unplug it to test.
+
+### Firmware identity
+
+`firmware_id::init()` (right after `self_test::run()`) hashes the whole
+image, which equals `sha256sum` of the flashed `.bin` (56 ms for the 164 KB
+XL image, before the scheduler; HW, ROSbot XL, 2026-12-11). The first 6 bytes go
+into the boot banner (`rosbot_xl v2.5.0 mavlink sha256:1a2b3c4d5e6f`), all 32
+into ROSBOT_FIRMWARE_ID, sent on each connection and every 5 s together with
+the power board image hash (PB firmware v1.2.0+, cmd 3). The bridge compares
+the MCU hash with the release image the driver ships
+(`expected_firmware_sha256`, from `rosbot_bringup/mavlink.launch.py`) and the
+PB hash with `official_power_board_sha256`, and reports a mismatch as an
+ERROR log line and in the `Firmware` diagnostics status.
+
+`.image_id` (48 B, before the CRC word) holds a 16-byte release key and an
+HMAC-SHA-256 tag over the SHA-256 of everything before the tag.
+`cmake/image_crc.py` fills both when `ROSBOT_FW_RELEASE_KEY` is set (the
+release workflow, from the repository secret of the same name) and leaves
+them zero otherwise. The firmware records in sector 10 an append-only log of
+32-byte entries (image and PB hash prefixes, whether the tag verified, sticky
+flags), one entry per change, never per boot. The `session` field of
+ROSBOT_FIRMWARE_ID is that state sealed with the release key under a fresh
+nonce; Husarion support decodes it. The key is inside every release image,
+so this is a triage aid, not a secret, and an image built to lie about
+itself is not caught: the STM32F407 has no secure boot.
 
 ### Optimisation level
 

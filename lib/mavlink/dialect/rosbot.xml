@@ -78,6 +78,13 @@
       <field type="char[12]" name="board_version">Power board hardware revision, e.g. v1.4.</field>
     </message>
 
+    <message id="11022" name="ROSBOT_FIRMWARE_ID">
+      <description>Which firmware images run on the robot. Sent on every connection and every 5 s.</description>
+      <field type="uint8_t[32]" name="sha256">SHA-256 of the running MCU image, equal to sha256sum of the .bin that was flashed.</field>
+      <field type="uint8_t[32]" name="power_board_sha256">SHA-256 of the ROSbot XL power board image, all zeros until it reports one (power board firmware v1.2.0+).</field>
+      <field type="uint8_t[16]" name="session">Opaque id of this link session.</field>
+    </message>
+
     <message id="11030" name="ROSBOT_DIAGNOSTICS">
       <description>MCU and hardware health, sent once a second. Counters run since MCU boot and only grow, so a host compares them between messages.</description>
       <field type="uint32_t" name="uptime_ms" units="ms">Time since MCU boot.</field>

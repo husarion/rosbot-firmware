@@ -14,6 +14,8 @@
 
 #include "power_board.hpp"
 
+#include <cstring>
+
 #include "time_base.hpp"
 
 // ═══════════════════════════════════════════════════════════════════
@@ -68,6 +70,21 @@ void PowerBoard::update() {
 void PowerBoard::requestBoardInfo() {
   const uint8_t args[1] = {0};
   sendFrame(CMD_BOARD_INFO, args, sizeof(args));
+}
+
+bool PowerBoard::needsInfo() const {
+  return !board_info_.isValid() ||
+         (pbReportsFirmwareHash(board_info_.firmware_version) &&
+          !hasFirmwareSha256());
+}
+
+void PowerBoard::requestInfo() {
+  if (!board_info_.isValid()) {
+    requestBoardInfo();
+    return;
+  }
+  const uint8_t args[1] = {0};
+  sendFrame(CMD_FIRMWARE_HASH, args, sizeof(args));
 }
 
 void PowerBoard::requestBatteryState() {
@@ -234,6 +251,9 @@ void PowerBoard::dispatch(const Frame& frame) {
     case CMD_BOARD_INFO:
       handleBoardInfo(frame);
       break;
+    case CMD_FIRMWARE_HASH:
+      handleFirmwareHash(frame);
+      break;
     case CMD_BATTERY_STATE:
       handleBatteryState(frame);
       break;
@@ -266,6 +286,18 @@ void PowerBoard::handleBoardInfo(const Frame& frame) {
       sizeof(board_info_.board_version));
 
   board_info_updated_ = true;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  CMD 3 — Firmware hash (PB v1.2.0+)
+//
+//  args[1..32] -> SHA-256 of the PB image
+// ═══════════════════════════════════════════════════════════════════
+
+void PowerBoard::handleFirmwareHash(const Frame& frame) {
+  if (frame.arg_size != FIRMWARE_HASH_ARG_LEN || hasFirmwareSha256()) return;
+  std::memcpy(firmware_sha256_, &frame.args[1], sizeof(firmware_sha256_));
+  firmware_sha256_valid_.store(true, std::memory_order_release);
 }
 
 // ═══════════════════════════════════════════════════════════════════

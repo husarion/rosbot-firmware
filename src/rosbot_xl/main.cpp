@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <cstdio>
 #include <cstring>
 
 #include "battery_interface.hpp"
@@ -19,6 +20,7 @@
 #include "clock.hpp"
 #include "communication_manager.hpp"
 #include "fault.hpp"
+#include "firmware_id.hpp"
 #include "hardware_encoder.hpp"
 #include "imu_bno055.hpp"
 #include "imu_calibration_boot.hpp"
@@ -146,6 +148,20 @@ void setMaxMotorsCurrent(Revision rev) {
 // Lives in .data so g_comm_mgr's ns_default pointer stays valid.
 static persistent_config::Config s_persistent;
 
+// "rosbot_xl v2.6.0 mavlink sha256:1a2b3c4d5e6f": the image hash prefix lets
+// a log tell builds of the same version apart.
+static const char* bootBanner() {
+  static char banner[64];
+  const uint8_t* sha = firmware_id::imageSha256();
+  int n = std::snprintf(banner, sizeof(banner),
+                        "rosbot_xl " FW_VERSION " mavlink sha256:");
+  for (int i = 0; i < 6 && n > 0 && n + 2 < static_cast<int>(sizeof(banner));
+       ++i) {
+    n += std::snprintf(banner + n, sizeof(banner) - n, "%02x", sha[i]);
+  }
+  return banner;
+}
+
 /*───────── Setup ─────────*/
 // Called from main() (boards/stm32f407/system.cpp).
 extern "C" void setup() {
@@ -156,6 +172,7 @@ extern "C" void setup() {
       fault.fault_reset, fault.code, fault.pc, fault.task);
   const self_test::Result self_test =
       self_test::run(reset_cause & diagnostics::kResetSoftware);
+  firmware_id::init();
   boardPeripheralsInit();
 
   // Resolve the boot gesture before anything else touches the button —
@@ -242,6 +259,7 @@ extern "C" void setup() {
   } else if (self_test.bor == self_test::Bor::kFailed) {
     g_mavlink_node.setBootNotice("Brown-out reset level could not be set");
   }
+  g_mavlink_node.setBootBanner(bootBanner());
   g_mavlink_node.begin();
 
   // RTOS

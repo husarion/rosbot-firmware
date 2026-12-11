@@ -637,6 +637,67 @@ static void mavlink_test_rosbot_power_board(uint8_t system_id, uint8_t component
 #endif
 }
 
+static void mavlink_test_rosbot_firmware_id(uint8_t system_id, uint8_t component_id, mavlink_message_t *last_msg)
+{
+#ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
+    mavlink_status_t *status = mavlink_get_channel_status(MAVLINK_COMM_0);
+        if ((status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) && MAVLINK_MSG_ID_ROSBOT_FIRMWARE_ID >= 256) {
+            return;
+        }
+#endif
+    mavlink_message_t msg;
+        uint8_t buffer[MAVLINK_MAX_PACKET_LEN];
+        uint16_t i;
+    mavlink_rosbot_firmware_id_t packet_in = {
+        { 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 },{ 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132 },{ 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212 }
+    };
+    mavlink_rosbot_firmware_id_t packet1, packet2;
+        memset(&packet1, 0, sizeof(packet1));
+        
+        mav_array_memcpy(packet1.sha256, packet_in.sha256, sizeof(uint8_t)*32);
+        mav_array_memcpy(packet1.power_board_sha256, packet_in.power_board_sha256, sizeof(uint8_t)*32);
+        mav_array_memcpy(packet1.session, packet_in.session, sizeof(uint8_t)*16);
+        
+#ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
+        if (status->flags & MAVLINK_STATUS_FLAG_OUT_MAVLINK1) {
+           // cope with extensions
+           memset(MAVLINK_MSG_ID_ROSBOT_FIRMWARE_ID_MIN_LEN + (char *)&packet1, 0, sizeof(packet1)-MAVLINK_MSG_ID_ROSBOT_FIRMWARE_ID_MIN_LEN);
+        }
+#endif
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_rosbot_firmware_id_encode(system_id, component_id, &msg, &packet1);
+    mavlink_msg_rosbot_firmware_id_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_rosbot_firmware_id_pack(system_id, component_id, &msg , packet1.sha256 , packet1.power_board_sha256 , packet1.session );
+    mavlink_msg_rosbot_firmware_id_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_rosbot_firmware_id_pack_chan(system_id, component_id, MAVLINK_COMM_0, &msg , packet1.sha256 , packet1.power_board_sha256 , packet1.session );
+    mavlink_msg_rosbot_firmware_id_decode(&msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+        memset(&packet2, 0, sizeof(packet2));
+        mavlink_msg_to_send_buffer(buffer, &msg);
+        for (i=0; i<mavlink_msg_get_send_buffer_length(&msg); i++) {
+            comm_send_ch(MAVLINK_COMM_0, buffer[i]);
+        }
+    mavlink_msg_rosbot_firmware_id_decode(last_msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+        
+        memset(&packet2, 0, sizeof(packet2));
+    mavlink_msg_rosbot_firmware_id_send(MAVLINK_COMM_1 , packet1.sha256 , packet1.power_board_sha256 , packet1.session );
+    mavlink_msg_rosbot_firmware_id_decode(last_msg, &packet2);
+        MAVLINK_ASSERT(memcmp(&packet1, &packet2, sizeof(packet1)) == 0);
+
+#ifdef MAVLINK_HAVE_GET_MESSAGE_INFO
+    MAVLINK_ASSERT(mavlink_get_message_info_by_name("ROSBOT_FIRMWARE_ID") != NULL);
+    MAVLINK_ASSERT(mavlink_get_message_info_by_id(MAVLINK_MSG_ID_ROSBOT_FIRMWARE_ID) != NULL);
+#endif
+}
+
 static void mavlink_test_rosbot_diagnostics(uint8_t system_id, uint8_t component_id, mavlink_message_t *last_msg)
 {
 #ifdef MAVLINK_STATUS_FLAG_OUT_MAVLINK1
@@ -728,6 +789,7 @@ static void mavlink_test_rosbot(uint8_t system_id, uint8_t component_id, mavlink
     mavlink_test_rosbot_led_strip(system_id, component_id, last_msg);
     mavlink_test_rosbot_mcu_id(system_id, component_id, last_msg);
     mavlink_test_rosbot_power_board(system_id, component_id, last_msg);
+    mavlink_test_rosbot_firmware_id(system_id, component_id, last_msg);
     mavlink_test_rosbot_diagnostics(system_id, component_id, last_msg);
 }
 
