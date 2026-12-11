@@ -27,6 +27,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rosbot_mavlink_bridge/boot_text.hpp"
 #include "rosbot_mavlink_bridge/diagnostics_mapper.hpp"
+#include "rosbot_mavlink_bridge/firmware_id_check.hpp"
 #include "rosbot_mavlink_bridge/timesync_estimator.hpp"
 #include "rosbot_mavlink_bridge/transport/transport_interface.hpp"
 #include "sensor_msgs/msg/battery_state.hpp"
@@ -73,6 +74,7 @@ private:
   void onRosbotMcuId(const mavlink_message_t & msg);
   void onRosbotPowerBoard(const mavlink_message_t & msg);
   void onRosbotDiagnostics(const mavlink_message_t & msg);
+  void onFirmwareId(const mavlink_message_t & msg);
   void onRosbotImuCalibration(const mavlink_message_t & msg);
   void onCommandAck(const mavlink_message_t & msg);
 
@@ -160,6 +162,13 @@ private:
   rclcpp::Publisher<sensor_msgs::msg::BatteryState>::SharedPtr battery_pub_;
   rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diagnostics_pub_;
   std::unique_ptr<DiagnosticsMapper> diagnostics_mapper_;
+  std::string diagnostics_hardware_id_;
+  // Touched by the RX thread only.
+  std::unique_ptr<FirmwareIdCheck> firmware_id_;
+  bool firmware_id_seen_ = false;
+  rclcpp::Clock steady_clock_{RCL_STEADY_TIME};
+  rclcpp::Time firmware_id_last_{0, 0, RCL_STEADY_TIME};
+  bool power_board_flag_sent_ = false;
   rclcpp::Publisher<std_msgs::msg::UInt8>::SharedPtr charger_type_pub_;
   // Both handlers run on the RX thread. The MCU sends ROSBOT_POWER_SUPPLY
   // right after BATTERY_STATUS, so /battery carries the previous one.

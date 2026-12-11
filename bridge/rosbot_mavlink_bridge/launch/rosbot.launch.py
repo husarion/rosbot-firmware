@@ -28,6 +28,8 @@ def generate_launch_description():
     ns = LaunchConfiguration('namespace')
     return LaunchDescription([
         DeclareLaunchArgument('namespace', default_value=''),
+        # SHA-256 of the release image the driver ships; '' skips the check.
+        DeclareLaunchArgument('expected_firmware_sha256', default_value=''),
         DeclareLaunchArgument('serial_port', default_value='/dev/ttySERIAL'),
         DeclareLaunchArgument('serial_baudrate', default_value='921600'),
         Node(
@@ -40,6 +42,7 @@ def generate_launch_description():
             # reaches the node — cfg carries only a fallback default.
             parameters=[cfg, {
                 'ros_namespace': ns,
+                'expected_firmware_sha256': LaunchConfiguration('expected_firmware_sha256'),
                 'serial_port': LaunchConfiguration('serial_port'),
                 'serial_baudrate': ParameterValue(
                     LaunchConfiguration('serial_baudrate'), value_type=int

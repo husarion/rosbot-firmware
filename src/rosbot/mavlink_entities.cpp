@@ -13,13 +13,16 @@
 // limitations under the License.
 
 #include <cmath>
+#include <cstring>
 
 #include "commands/imu_calibration_command.hpp"
 #include "commands/mcu_id_command.hpp"
+#include "firmware_id.hpp"
 #include "mavlink_node.hpp"
 #include "publishers/battery_publisher.hpp"
 #include "publishers/buttons_publisher.hpp"
 #include "publishers/diagnostics_publisher.hpp"
+#include "publishers/firmware_id_publisher.hpp"
 #include "publishers/imu_calibration_publisher.hpp"
 #include "publishers/imu_publisher.hpp"
 #include "publishers/joint_state_publisher.hpp"
@@ -80,9 +83,17 @@ static void fillDiagnostics(mavlink_rosbot_diagnostics_t& d) {
 static MavlinkDiagnosticsPublisher diagnostics_pub({.fill = fillDiagnostics,
                                                     .period_ms = 1000});
 
+// ROSbot 2/3 has no power board MCU: power_board_sha256 stays zero.
+static void fillFirmwareId(mavlink_rosbot_firmware_id_t& out) {
+  std::memcpy(out.sha256, firmware_id::imageSha256(), sizeof(out.sha256));
+  firmware_id::session(out.session);
+}
+
+static MavlinkFirmwareIdPublisher firmware_id_pub(fillFirmwareId, 5000);
+
 static MavlinkPublisherInterface* s_publishers[] = {
     &battery_pub, &imu_pub,     &imu_calibration_pub, &joint_state_pub,
-    &range_pub,   &buttons_pub, &diagnostics_pub};
+    &range_pub,   &buttons_pub, &diagnostics_pub,     &firmware_id_pub};
 
 // Subscribers (commands: bridge → MCU)
 static const PanelLedConfig s_panel_leds[] = {

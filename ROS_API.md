@@ -71,6 +71,13 @@ are since the MCU booted; "recent" means the counter grew within the last
 | `Motors` | motor fault active: driver fault, or the wheel monitor stopped the wheels (stall or lost encoder, reversed encoder, impossible speed, overcurrent on ROSbot XL rev 1.2) until a zero-velocity command | recent motor faults | fault events |
 | `Link` | — | MCU recently dropped telemetry (TX queue full) or got corrupted frames | dropped frames both ways, connections |
 | `Power` | battery critical, power board not answering (XL) | battery low | power board answering, Ethernet link (XL) |
+| `Firmware` | the MCU image is not the release the driver ships, or the power board image is not a listed release | — | MCU and power board image SHA-256 |
+
+The `Firmware` status appears once the MCU reported its image (firmware
+v2.6.0+). The bridge takes the expected MCU hash from its
+`expected_firmware_sha256` parameter (set by `rosbot_bringup`) and the power
+board releases from `official_power_board_sha256`; an empty value skips that
+check. The same hashes are logged when the link comes up.
 
 ## Battery
 

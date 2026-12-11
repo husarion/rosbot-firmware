@@ -27,13 +27,18 @@ def generate_launch_description():
     ns = LaunchConfiguration('namespace')
     return LaunchDescription([
         DeclareLaunchArgument('namespace', default_value=''),
+        # SHA-256 of the release image the driver ships; '' skips the check.
+        DeclareLaunchArgument('expected_firmware_sha256', default_value=''),
         Node(
             # Note: no `name=` override — the bridge_node constructor sets
             # the node name to 'rosbot_mcu' (the MCU node name rosbot_ros
             # expects).
             package='rosbot_mavlink_bridge',
             executable='bridge_node',
-            parameters=[cfg, {'ros_namespace': ns}],
+            parameters=[cfg, {
+                'ros_namespace': ns,
+                'expected_firmware_sha256': LaunchConfiguration('expected_firmware_sha256'),
+            }],
             output='screen',
             emulate_tty=True,
             respawn=True,

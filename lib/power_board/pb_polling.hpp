@@ -29,6 +29,11 @@ inline bool pbSupportsFastPolling(const char* firmware_version) {
 
 inline constexpr uint32_t PB_SLOW_POLL_PERIOD_MS = 1000;
 
+// Power board firmware v1.2.0 answers CMD 3 with the SHA-256 of its image.
+inline bool pbReportsFirmwareHash(const char* firmware_version) {
+  return versionAtLeast(firmware_version, 1, 2, 0);
+}
+
 // Power board firmware v1.0.5 counts SoC itself and sends it in battery-frame
 // byte 13 (255 = not known yet) with the learnt capacity in bytes 9-10 (mAh).
 // Older versions send 0 in both.
