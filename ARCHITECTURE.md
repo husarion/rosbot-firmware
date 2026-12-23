@@ -265,7 +265,14 @@ transport is event-driven — see "Patterns: serial transport").
 
 Queue depths are 1 (`xQueueOverwrite`) for telemetry — newest sample
 wins, no buffering. Watchdog on `MotorArray` stops motors after 300 ms
-without `setVelocities()` (in `feedWatchdog()`).
+without `setVelocities()` (in `feedWatchdog()`). The stop is latched, and
+the latch is also set at boot: the wheels stay braked until a
+`setVelocities()` with all targets 0. The SBC keeps publishing
+`_motors/cmd` while the link is down, so without the latch the robot would
+drive off by itself when the link returns or the MCU restarts. A non-zero
+command held back this way is reported once by STATUSTEXT ("Wheels locked
+until a zero velocity command"). On the SBC, idle controllers send zeros at
+100 Hz, so releasing the pad or cancelling the goal unlocks the wheels.
 
 `MotorArray::update()` also latches driver nFAULT (2 consecutive cycles
 low → brake + `resetController()` every cycle, cleared 500 ms after the pin

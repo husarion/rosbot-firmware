@@ -15,6 +15,7 @@ hardware power cut-off of the motors.
 | Function | Detects | Reaction | Reaction time | Robots | Test |
 |---|---|---|---|---|---|
 | Command timeout | No wheel command for 300 ms (bridge, SBC or link down) | Motors brake, PID reset | 300 ms + one 5 ms control cycle | both | HW, ROSbot XL 2026-12-11, wheels in the air at 5 rad/s, 5 runs: commands stopped → speed below 90% after 319-325 ms (500 ms build: 519-522 ms), below 0.5 rad/s after 399-406 ms; 20 s of 100 Hz commands never tripped it. Margin, 100 Hz commands, 300 s per run: worst gap between `_motors/cmd` messages on ROSbot XL (snap `rosbot` 1.3.1, Jetson) 45 ms idle, 78 ms with all 6 cores at 100%; on ROSbot 3 (snap 1.3.0, RPi) 13 ms idle, 23 ms with all 4 cores at 100% |
+| Restart lock | Non-zero wheel command after a command timeout or an MCU start | Motors stay braked until a zero-velocity command; STATUSTEXT "Wheels locked until a zero velocity command" | none, already braked | both | Host test `test_motor_array`. 2026-12-23, `MotorArray` on a PC behind the real bridge and rosbot_ros XL controllers: link drop, MCU restart and bridge restart under a constant 0.5 m/s command left the wheels stopped (the previous version drove off in all three); releasing the command unlocked them. HW, ROSbot XL 2026-12-23, wheels in the air, constant 0.3 m/s command through rosbot_ros: commands dropped → wheels stopped after 0.45 s and stayed at 0 when they returned; same after a full link loss, an MCU reset (telemetry back after 12.7 s, wheels still 0 for the next 11 s of commands) and a bridge restart; wheels drove again after the command was released; reversals did not lock them |
 | Fatal error | Assert, stack overflow, heap exhausted, HardFault / MemManage / BusFault / UsageFault, NMI, clock failure | Every timer stopped (PWM off), MCU reset, cause kept for `/diagnostics` | immediate | both | existing, `lib/fault` |
 | Task stall | `MotorControl` silent > 100 ms or `Link` silent > 500 ms | Same as fatal error, code 11 with the task name | limit + up to 20 ms | both | HW, ROSbot XL 2026-12-07: injected busy loop in `MotorControl` while driving, MCU reset with "MCU reset after a firmware fault"; ROSbot 2026-12-07 over SWD: PWM timers held in reset, fault code 11 for `MotorControl` after reboot |
 | Hardware watchdog (IWDG) | Supervisor task cannot run (interrupts masked, ISR stuck, scheduler dead) | MCU reset by the IWDG, all pins Hi-Z | 170-470 ms (LSI 17-47 kHz) | both | HW, ROSbot XL 2026-12-07: interrupts masked in `MotorControl` while driving, MCU reset with "MCU reset by the hardware watchdog"; a 3 s debugger halt over SWD caused no reset; ROSbot 2026-12-07: `reset_cause` 8 after masking interrupts |
@@ -24,6 +25,23 @@ hardware power cut-off of the motors.
 | Image CRC | Corrupted flash image (CRC-32 over the whole image) | Motors braked for good, motor fault + critical HEARTBEAT, notice "Firmware CRC mismatch: motors off, reflash"; link stays up for reflashing | at boot | both | HW, ROSbot 3 2026-12-08: one flipped byte, notice shown, wheels did not move; both robots accept a correct image |
 | Brown-out reset | Supply below 2.7 V (flash writes need it) | MCU held in reset | hardware | both | HW, ROSbot 3 2026-12-08: firmware set BOR level 3 itself after a power cycle; XL already had it |
 | Overcurrent | Motor current (MAX22205 CSO) at the driver's limit for long: jammed gear, overload | Same as the wheel monitor, STATUSTEXT "overcurrent" | 3 s at >= 2.0 A filtered | ROSbot XL rev 1.2 only (no current sense on rev 1.1 or ROSbot) | HW, ROSbot XL rev 1.2 2026-12-08: blocked motor held at 2.26 A by the driver; floor driving, step and wall peaked at 1.86 A; with the limit lowered to 0.1 A the trip braked all wheels until the zero command |
+
+## Why the timeouts differ
+
+They detect different failures and react differently, so they are not meant
+to share one value:
+
+| Timeout | Where | Detects | Reaction |
+|---|---|---|---|
+| 200 ms | `twist_mux_controller` (rosbot_ros) | One command source stopped publishing (the pad node sends at 20 Hz) | Next source takes over, or a controlled ramp to 0; resumes by itself |
+| 300 ms | `MotorArray` (this firmware) | No `_motors/cmd` at all (100 Hz): bridge, SBC or link down | Brake and restart lock |
+| 3 s | `MavlinkNode` and bridge | No HEARTBEAT (1 Hz) | Link state only: LEDs, telemetry, log. Never moves or stops the wheels |
+
+A stale source does not stop `_motors/cmd` (the controllers keep sending
+zeros), so the first two never race. 200 ms in the firmware would leave
+2.6x margin over the worst measured gap (78 ms) instead of 3.8x, and a false
+trip needs the command released. 300 ms in the mux would add 8 cm of travel
+at 0.8 m/s after every lost source.
 
 ## Known gaps
 

@@ -32,6 +32,7 @@ class CriticalStateReporter {
     report(motor_fault_, driver_fault, "Motor driver fault");
     reportWheel(wheel);
     report(battery_critical_, battery_critical, "Battery critical");
+    reportRefusedCommand(g_motors.isCommandRefused());
   }
 
  private:
@@ -56,6 +57,16 @@ class CriticalStateReporter {
                        describe(wheel.fault));
   }
 
+  // Not a fault: the link dropped or the MCU restarted during a drive.
+  void reportRefusedCommand(bool refused) {
+    if (refused == command_refused_) return;
+    command_refused_ = refused;
+    g_mavlink_node.log(refused ? MAV_SEVERITY_WARNING : MAV_SEVERITY_NOTICE,
+                       "%s",
+                       refused ? "Wheels locked until a zero velocity command"
+                               : "Wheels unlocked by a zero velocity command");
+  }
+
   // STATUSTEXT carries 50 chars; "Wheel fault fl_wheel_joint: " takes 28.
   static const char* describe(WheelFault fault) {
     switch (fault) {
@@ -75,4 +86,5 @@ class CriticalStateReporter {
   bool motor_fault_ = false;
   WheelFault wheel_fault_ = WheelFault::kNone;
   bool battery_critical_ = false;
+  bool command_refused_ = false;
 };
