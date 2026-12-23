@@ -110,6 +110,16 @@ class MotorArray {
   // ── watchdog ─────────────────────────────────────────────
   void feedWatchdog();
   bool isWatchdogExpired() const;
+  /// Latched at boot and on every watchdog expiry: the wheels brake until a
+  /// command with all velocities zero arrives, so a command still being sent
+  /// when the link returns or the MCU restarts cannot start the robot.
+  bool awaitingZeroCommand() const {
+    return awaiting_zero_.load(std::memory_order_relaxed);
+  }
+  /// True while that latch is holding back a non-zero command.
+  bool isCommandRefused() const {
+    return command_refused_.load(std::memory_order_relaxed);
+  }
   void enableWatchdog() {
     watchdog_enabled_.store(true, std::memory_order_relaxed);
   }
@@ -133,6 +143,8 @@ class MotorArray {
   // watchdog
   std::atomic<uint32_t> last_cmd_time_{0};
   std::atomic<bool> watchdog_enabled_{false};
+  std::atomic<bool> awaiting_zero_{true};
+  std::atomic<bool> command_refused_{false};
   std::atomic<bool> drivers_enabled_{false};
   std::atomic<bool> inhibited_{false};
   uint32_t last_update_us_ = 0;

@@ -28,6 +28,7 @@ Fixes from the 2026-10 static firmware audit. HW-tested 2026-10-26 on ROSbot 3 a
 
 ### Changed
 
+- After a command timeout or an MCU restart the wheels stay braked until a zero-velocity command arrives. Before, a command still being sent when the link came back started the robot by itself.
 - Release tags and the firmware version drop the `-jazzy` suffix (`v2.5.0`, not `v2.5.0-jazzy`): the binary does not depend on the ROS distro. The bridge is built and released for Jazzy and Lyrical. Needs a `rosbot_utils` whose firmware-version test accepts a plain `vX.Y.Z`.
 - Firmware is built with CMake on STM32Cube HAL, FreeRTOS and ETL instead of PlatformIO and the Arduino core. Release builds use `-O2`. Same MAVLink API; CPU idle went up (ROSbot 3 92.5 → 94.5 %, XL 91.8 → 95.0 %, checked over SWD).
 - One firmware build: the `debug` preset and the `rosbot_release` / `rosbot_xl_release` target names are gone (`just build rosbot`, `just build rosbot_xl`). The image keeps gdb symbols.

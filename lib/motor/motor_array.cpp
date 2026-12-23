@@ -77,7 +77,15 @@ void MotorArray::setVelocities(const float* velocities) {
       motors_[i]->setVelocity(velocities[i]);
       if (velocities[i] != 0.0f) all_zero = false;
     }
-    if (all_zero) zero_command_seen_.store(true, std::memory_order_relaxed);
+    // Checked here too: a late command can beat the control task to it.
+    if (isWatchdogExpired()) {
+      awaiting_zero_.store(true, std::memory_order_relaxed);
+    }
+    if (all_zero) {
+      zero_command_seen_.store(true, std::memory_order_relaxed);
+      awaiting_zero_.store(false, std::memory_order_relaxed);
+    }
+    command_refused_.store(awaitingZeroCommand(), std::memory_order_relaxed);
     feedWatchdog();
     xSemaphoreGive(mutex_);
   }
@@ -101,6 +109,9 @@ void MotorArray::update() {
   }
 
   if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(5)) == pdTRUE) {
+    if (isWatchdogExpired()) {
+      awaiting_zero_.store(true, std::memory_order_relaxed);
+    }
     bool wheel_fault =
         wheel_fault_.load(std::memory_order_relaxed) != WheelFault::kNone;
     for (size_t i = 0; i < motors_.size(); ++i) {
@@ -108,7 +119,7 @@ void MotorArray::update() {
       // cycle: setpoints that arrive during a fault are dropped, and the
       // wheels move again only on a fresh one, without a stale integral.
       motors_[i]->update(dt, !driver_fault && !wheel_fault && !isInhibited() &&
-                                 !isWatchdogExpired());
+                                 !awaitingZeroCommand());
       const auto d = motors_[i]->getData();
       if (!wheel_fault) wheel_fault = updateWheelLatch(i, d, now_ms);
       data_.position[i] = d.position;

@@ -1,0 +1,150 @@
+// Copyright 2026 Husarion S.A.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include <unity.h>
+
+// Hardware-free apart from the driver pins, which these tests leave out.
+#include "motor_array.cpp"
+
+namespace {
+
+uint32_t s_micros = 0;
+
+struct FakeMotor : MotorInterface {
+  float target = 0.0f;
+  bool moving = false;
+
+  void init() override {}
+  void update(float, bool move) override {
+    if (!move) brake();
+    moving = move && target != 0.0f;
+  }
+  void reset() override { brake(); }
+  void setVelocity(float vel) override { target = vel; }
+  void brake() override { target = 0.0f; }
+  void setNeutral() override { brake(); }
+  const char* name() const override { return "fake"; }
+};
+
+constexpr WheelMonitorConfig kMonitor = {.stall_duty = 0.6f,
+                                         .stall_velocity = 1.0f,
+                                         .reverse_duty = 0.5f,
+                                         .reverse_velocity = 2.0f,
+                                         .overspeed_velocity = 30.0f,
+                                         .stall_trip_ms = 500,
+                                         .encoder_trip_ms = 100};
+constexpr float kZero[4] = {};
+constexpr float kDrive[4] = {5.0f, 5.0f, 5.0f, 5.0f};
+constexpr float kOneWheel[4] = {0.0f, 0.0f, 0.0f, 0.1f};
+
+struct Rig {
+  FakeMotor m[4];
+  MotorInterface* ptrs[4] = {&m[0], &m[1], &m[2], &m[3]};
+  MotorArray array{ptrs, kMonitor};
+
+  Rig() { array.init(); }
+
+  // 200 Hz control task, with a 100 Hz command stream unless cmd is null.
+  void run(uint32_t ms, const float* cmd) {
+    for (uint32_t t = 0; t < ms; t += 5) {
+      if (cmd != nullptr && t % 10 == 0) array.setVelocities(cmd);
+      s_micros += 5000;
+      array.update();
+    }
+  }
+  bool moving() const {
+    return m[0].moving || m[1].moving || m[2].moving || m[3].moving;
+  }
+};
+
+}  // namespace
+
+uint32_t platform::clock::counterUs() { return s_micros; }
+void platform::clock::delayUs(uint32_t) {}
+UBaseType_t testEnterCritical() { return 0; }
+void testExitCritical(UBaseType_t) {}
+
+void setUp() {}
+void tearDown() {}
+
+void test_boot_needs_a_zero_command_first() {
+  Rig r;
+  r.run(1000, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+  TEST_ASSERT_TRUE(r.array.isCommandRefused());
+  r.run(10, kZero);
+  TEST_ASSERT_FALSE(r.array.isCommandRefused());
+  r.run(50, kDrive);
+  TEST_ASSERT_TRUE(r.moving());
+}
+
+void test_idle_boot_reports_nothing() {
+  Rig r;
+  r.run(1000, nullptr);
+  TEST_ASSERT_FALSE(r.array.isCommandRefused());
+  TEST_ASSERT_FALSE(r.array.hasFault());
+}
+
+void test_link_return_does_not_restart_the_wheels() {
+  Rig r;
+  r.run(20, kZero);
+  r.run(500, kDrive);
+  TEST_ASSERT_TRUE(r.moving());
+  r.run(MotorArray::WATCHDOG_TIMEOUT_MS + 10, nullptr);
+  TEST_ASSERT_FALSE(r.moving());
+  r.run(2000, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+  TEST_ASSERT_TRUE(r.array.isCommandRefused());
+  r.run(10, kZero);
+  r.run(50, kDrive);
+  TEST_ASSERT_TRUE(r.moving());
+}
+
+void test_a_gap_below_the_timeout_keeps_driving() {
+  Rig r;
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  r.run(MotorArray::WATCHDOG_TIMEOUT_MS - 10, nullptr);
+  TEST_ASSERT_TRUE(r.moving());
+  r.run(50, kDrive);
+  TEST_ASSERT_TRUE(r.moving());
+}
+
+void test_a_late_command_that_beats_the_control_task_is_refused() {
+  Rig r;
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  s_micros += (MotorArray::WATCHDOG_TIMEOUT_MS + 5) * 1000;
+  r.array.setVelocities(kDrive);
+  r.array.update();
+  TEST_ASSERT_FALSE(r.moving());
+}
+
+void test_one_turning_wheel_is_not_a_zero_command() {
+  Rig r;
+  r.run(100, kOneWheel);
+  r.run(100, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(test_boot_needs_a_zero_command_first);
+  RUN_TEST(test_idle_boot_reports_nothing);
+  RUN_TEST(test_link_return_does_not_restart_the_wheels);
+  RUN_TEST(test_a_gap_below_the_timeout_keeps_driving);
+  RUN_TEST(test_a_late_command_that_beats_the_control_task_is_refused);
+  RUN_TEST(test_one_turning_wheel_is_not_a_zero_command);
+  return UNITY_END();
+}

@@ -34,7 +34,7 @@ class WheelCmdSubscriber : public MavlinkSubscriberInterface {
       if (!std::isfinite(v)) return;
     }
     // setVelocities feeds the 300 ms motor watchdog; bridge dropout
-    // auto-stops the wheels.
+    // auto-stops the wheels until a zero command.
     motors_.setVelocities(s.velocity);
   }
 
