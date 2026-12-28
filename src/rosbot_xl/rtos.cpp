@@ -247,9 +247,9 @@ void motorControlTask(void* p) {
     data.data = g_motors.getData();
     xQueueOverwrite(joint_state_queue, &data);
 
-    const bool may_drive = g_motors.isDriversEnabled() &&
-                           !g_motors.hasFault() &&
-                           !g_motors.isWatchdogExpired();
+    const bool may_drive =
+        g_motors.isDriversEnabled() && !g_motors.hasFault() &&
+        !g_motors.isWatchdogExpired() && !g_motors.awaitingZeroCommand();
     bool wheel_active = false;
     for (uint8_t i = 0; i < data.data.count; ++i) {
       wheel_active |=

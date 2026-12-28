@@ -270,8 +270,8 @@ centre LEDs of each segment (8, 9 and 17, 0) breathe to orange `FF 50 00`
 (amp = sin²(πt), Gaussian glow σ = 0.5 + t LEDs drifting outward). "Moving"
 comes from `MotionDetector` (`lib/motor/motion_detector.hpp`), fed by
 `MotorControl` after each update: any wheel with a non-zero setpoint (only
-while the wheels may drive, so a fault or the command watchdog reads as
-still) or measured speed above 0.5 rad/s, held 1 s after the last such
+while the wheels may drive, so a fault, the command watchdog or the restart
+lock reads as still) or measured speed above 0.5 rad/s, held 1 s after the last such
 cycle. `MotorControl` publishes it as a `std::atomic<bool>`; `LedStrip`
 only loads it, and the idle animation checks it between steps, so the
 moving animation starts at most ~0.6 s after motion (the idle's 500 ms pause).
