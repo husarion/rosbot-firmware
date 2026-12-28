@@ -32,7 +32,7 @@ wire side.
 | ❌  | ✅    | **`battery/charger_type`** | Charger in use: 0 none, 1 USB-C, 2 inductive. <br /> _[std_msgs/UInt8]_ |
 | ✅  | ✅    | **`buttons`**          | Pressed buttons, bit 0 = button 1, bit 1 = button 2 (ROSbot; XL has only button 1). <br /> _[std_msgs/UInt8]_ |
 | ✅  | ✅    | **`diagnostics`**      | MCU and hardware health, 1 Hz — see below. <br /> _[diagnostic_msgs/DiagnosticArray]_ |
-| ❌  | ✅    | **`led_strip`**        | LED strip command. <br /> _[sensor_msgs/Image]_             |
+| ❌  | ✅    | **`led_strip`**        | LED strip command. Without a frame for 1 s the firmware takes over: dim white front / red rear with orange breathing centres while the robot moves, idle animation otherwise. <br /> _[sensor_msgs/Image]_ |
 | ✅  | ✅    | **`leds`**             | Rear panel LEDs command. <br /> _[std_msgs/UInt8]_          |
 | ✅  | ❌    | **`ranges`**           | Range sensor data, one message per sensor (`frame_id`). NaN = no reading (sensor lost or timed out), −inf / +inf = below / above the measurable range (REP-117). <br /> _[sensor_msgs/Range]_ |
 | ✅  | ✅    | **`_imu/data`**        | Raw IMU data. <br /> _[sensor_msgs/Imu]_                    |
