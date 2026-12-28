@@ -24,6 +24,22 @@
 
 typedef uint32_t UBaseType_t;
 typedef struct StreamBufferDef_t* StreamBufferHandle_t;
+typedef int32_t BaseType_t;
+typedef uint32_t TickType_t;
+typedef struct SemaphoreDef_t* SemaphoreHandle_t;
+
+#define pdTRUE ((BaseType_t)1)
+#define pdMS_TO_TICKS(ms) ((TickType_t)(ms))
+
+// Host tests are single-threaded: every take succeeds.
+inline SemaphoreHandle_t xSemaphoreCreateMutex() {
+  static uint32_t dummy;
+  return reinterpret_cast<SemaphoreHandle_t>(&dummy);
+}
+inline BaseType_t xSemaphoreTake(SemaphoreHandle_t, TickType_t) {
+  return pdTRUE;
+}
+inline BaseType_t xSemaphoreGive(SemaphoreHandle_t) { return pdTRUE; }
 
 // Defined by the test that needs them.
 UBaseType_t testEnterCritical();

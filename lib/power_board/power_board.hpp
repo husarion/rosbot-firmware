@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cmath>
 #include <cstring>
 
@@ -58,6 +59,9 @@ class PowerBoard : public BatteryInterface {
   // ── PowerBoard-specific API ─────────────────────────────────────
 
   void requestBoardInfo();
+  // Board info first, then the firmware hash from a PB that has one.
+  bool needsInfo() const;
+  void requestInfo();
   void requestBatteryState();
   void requestParamFlags();
 
@@ -72,6 +76,13 @@ class PowerBoard : public BatteryInterface {
   }
 
   bool hasBoardInfoUpdate();
+
+  // SHA-256 of the PB image (PB firmware v1.2.0+). Readable from any task
+  // once true.
+  bool hasFirmwareSha256() const {
+    return firmware_sha256_valid_.load(std::memory_order_acquire);
+  }
+  const uint8_t* firmwareSha256() const { return firmware_sha256_; }
   bool hasBatteryUpdate();
 
   // A valid frame arrived within the last `window_ms`.
@@ -84,19 +95,21 @@ class PowerBoard : public BatteryInterface {
 
   static constexpr char FRAME_START = '<';
   static constexpr char FRAME_END = '>';
-  static constexpr uint8_t MAX_ARGS = 32;
+  static constexpr uint8_t MAX_ARGS = 33;
   static constexpr size_t RX_BUF_SIZE = 128;
   static constexpr size_t MIN_FRAME = 8;  // < CC SS CC >
 
   enum Cmd : uint8_t {
     CMD_BOARD_INFO = 1,
     CMD_BATTERY_STATE = 2,
+    CMD_FIRMWARE_HASH = 3,
     CMD_PARAM_FLAGS = 20,
   };
 
   static constexpr uint8_t BOARD_INFO_ARG_LEN = 25;
   static constexpr uint8_t BATTERY_STATE_ARG_LEN = 18;
   static constexpr uint8_t PARAM_FLAGS_ARG_LEN = 32;
+  static constexpr uint8_t FIRMWARE_HASH_ARG_LEN = 33;
   static constexpr uint8_t FIRMWARE_VERSION_LEN = 11;
   static constexpr uint8_t BOARD_VERSION_LEN = 12;
   static constexpr uint8_t FIRMWARE_VERSION_OFFSET = 1;
@@ -123,6 +136,7 @@ class PowerBoard : public BatteryInterface {
   void dispatch(const Frame& frame);
 
   void handleBoardInfo(const Frame& frame);
+  void handleFirmwareHash(const Frame& frame);
   void handleBatteryState(const Frame& frame);
   void handleParamFlags(const Frame& frame);
   uint8_t healthFromReply(uint8_t raw) const;
@@ -150,4 +164,6 @@ class PowerBoard : public BatteryInterface {
   bool battery_updated_ = false;
   uint32_t last_frame_ms_ = 0;
   bool board_info_updated_ = false;
+  uint8_t firmware_sha256_[32] = {};
+  std::atomic<bool> firmware_sha256_valid_{false};
 };

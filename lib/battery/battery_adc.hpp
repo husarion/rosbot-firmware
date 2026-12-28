@@ -25,6 +25,9 @@ struct BatteryAdcConfig {
   float divider;
   float correction = 1.0f;
   float adc_resolution_scale;  // 1/ADC resolution (e.g. 1023 for 10-bit)
+  // [V] added to the reading before the SoC lookup only: the MCU reads the
+  // pack lower than its terminals.
+  float soc_offset_v = 0.0f;
 };
 
 class BatteryAdc : public BatteryInterface {

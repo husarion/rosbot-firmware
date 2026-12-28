@@ -68,6 +68,20 @@ inline constexpr float kRosbot3Soc[] = {0.00f, 0.05f, 0.10f, 0.20f,
 inline constexpr OcvCurve kRosbot3{kRosbot3V, kRosbot3Soc,
                                    sizeof(kRosbot3V) / sizeof(kRosbot3V[0])};
 
+// What ROSbot 3 shows: kRosbot3 with 50-100 % compressed linearly to end at
+// 4.05 V/cell. In the robot a just-charged pack sags ~0.4 V under the SBC's
+// load within minutes, so it read ~79 % idle and ~72 % driving on kRosbot3.
+// That sag is not present lower down, so it cannot be a constant offset.
+// Below 50 % the measured curve is kept and the low-battery levels stay right.
+// See docs/rosbot3-battery-ocv.md "In the robot".
+inline constexpr float kRosbot3DisplayV[] = {3.250f, 3.326f, 3.402f, 3.486f,
+                                             3.587f, 3.655f, 3.727f, 3.795f,
+                                             3.854f, 3.918f, 3.975f, 4.050f};
+inline constexpr OcvCurve kRosbot3Display{
+    kRosbot3DisplayV, kRosbot3Soc,
+    sizeof(kRosbot3DisplayV) / sizeof(kRosbot3DisplayV[0])};
+static_assert(sizeof(kRosbot3DisplayV) == sizeof(kRosbot3Soc));
+
 }  // namespace ocv_curves
 
 struct SocEstimatorConfig {

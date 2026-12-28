@@ -67,6 +67,11 @@ BridgeNode::BridgeNode(
   banner_regex_str_ = this->declare_parameter<std::string>(
       "expected_banner_regex", "rosbot(?:_xl)? .* mavlink");
   banner_regex_ = std::regex(banner_regex_str_);
+  // Official image hashes, from the driver (rosbot_utils); empty skips the check.
+  firmware_id_ = std::make_unique<FirmwareIdCheck>(
+    this->declare_parameter<std::string>("expected_firmware_sha256", ""),
+    this->declare_parameter<std::vector<std::string>>(
+      "official_power_board_sha256", std::vector<std::string>{}));
 
   if (!transport_->open()) {
     RCLCPP_FATAL(this->get_logger(),
@@ -83,8 +88,8 @@ BridgeNode::BridgeNode(
   diagnostics_pub_ = this->create_publisher<diagnostic_msgs::msg::DiagnosticArray>(
       "diagnostics", 10);
   const std::string ns = this->get_namespace();
-  diagnostics_mapper_ = std::make_unique<DiagnosticsMapper>(
-      ns == "/" ? std::string("rosbot_mcu") : "rosbot_mcu " + ns);
+  diagnostics_hardware_id_ = ns == "/" ? std::string("rosbot_mcu") : "rosbot_mcu " + ns;
+  diagnostics_mapper_ = std::make_unique<DiagnosticsMapper>(diagnostics_hardware_id_);
   charger_type_pub_ = this->create_publisher<std_msgs::msg::UInt8>(
       "battery/charger_type", bestEffortDepth1());
   imu_pub_ = this->create_publisher<sensor_msgs::msg::Imu>("_imu/data",
@@ -302,6 +307,9 @@ void BridgeNode::onMavlinkMessage(const mavlink_message_t & msg)
       break;
     case MAVLINK_MSG_ID_ROSBOT_POWER_BOARD:
       onRosbotPowerBoard(msg);
+      break;
+    case MAVLINK_MSG_ID_ROSBOT_FIRMWARE_ID:
+      onFirmwareId(msg);
       break;
     case MAVLINK_MSG_ID_ROSBOT_DIAGNOSTICS:
       onRosbotDiagnostics(msg);
@@ -631,8 +639,50 @@ void BridgeNode::onRosbotDiagnostics(const mavlink_message_t & msg)
   mavlink_msg_rosbot_diagnostics_decode(&msg, &d);
   const rclcpp::Time now = this->now();
   auto out = diagnostics_mapper_->map(d, now.nanoseconds());
+  if (firmware_id_seen_) {
+    out.status.push_back(firmware_id_->status(diagnostics_hardware_id_));
+  }
   out.header.stamp = now;
   diagnostics_pub_->publish(out);
+}
+
+void BridgeNode::onFirmwareId(const mavlink_message_t & msg)
+{
+  mavlink_rosbot_firmware_id_t id;
+  mavlink_msg_rosbot_firmware_id_decode(&msg, &id);
+  // The MCU sends one on every connection, then every 5 s: a longer gap
+  // means a new connection, which gets its log lines again.
+  const rclcpp::Time now = steady_clock_.now();
+  const bool reconnected = firmware_id_seen_ && (now - firmware_id_last_).seconds() > 12.0;
+  firmware_id_last_ = now;
+  const bool changed = firmware_id_->update(id.sha256, id.power_board_sha256);
+  if (firmware_id_seen_ && !changed && !reconnected) {return;}
+  firmware_id_seen_ = true;
+
+  RCLCPP_INFO(this->get_logger(), "MCU link session %s",
+              FirmwareIdCheck::uuid(id.session).c_str());
+  RCLCPP_INFO(this->get_logger(), "MCU firmware sha256 %s", firmware_id_->mcuSha256().c_str());
+  if (firmware_id_->mcu() == FirmwareIdCheck::Verdict::kModified) {
+    RCLCPP_ERROR(this->get_logger(),
+                 "MCU firmware MODIFIED: it is not the release this driver ships. "
+                 "Run 'sudo rosbot.flash' to restore it.");
+  }
+  if (!firmware_id_->powerBoardSha256().empty()) {
+    RCLCPP_INFO(this->get_logger(), "Power board firmware sha256 %s",
+                firmware_id_->powerBoardSha256().c_str());
+  }
+  if (firmware_id_->powerBoard() == FirmwareIdCheck::Verdict::kModified) {
+    RCLCPP_ERROR(this->get_logger(),
+                 "Power board firmware MODIFIED: it is not a Husarion release.");
+    if (!power_board_flag_sent_) {
+      power_board_flag_sent_ = true;
+      mavlink_message_t cmd;
+      mavlink_msg_command_long_pack(bridge_sysid_, bridge_compid_, &cmd,
+                                    mcu_sysid_, mcu_compid_, MAV_CMD_USER_4, 0,
+                                    1.0f, 0, 0, 0, 0, 0, 0);
+      sendMavlink(cmd);
+    }
+  }
 }
 
 void BridgeNode::onCommandAck(const mavlink_message_t & msg)

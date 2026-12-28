@@ -11,3 +11,6 @@
     publish_link_state: false
     timesync_alpha: 0.05
     expected_banner_regex: rosbot_xl .* mavlink
+    # SHA-256 of the power board firmware releases (v1.2.0+ report one); a
+    # board reporting another hash is logged as modified. Unset: no check.
+    # official_power_board_sha256: ["<sha256>", ...]

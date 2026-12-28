@@ -13,10 +13,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Stamp the firmware image CRC into the .image_crc word of the ELF and
-write the .bin from it. lib/self_test checks the same CRC at start-up."""
+"""Stamp the release key, its HMAC tag and the image CRC into the ELF and
+write the .bin from it. lib/self_test checks the CRC at start-up and
+lib/firmware_id the tag.
+
+The key comes from ROSBOT_FW_RELEASE_KEY (32 hex digits), set only by the
+release workflow. Without it the key and tag stay zero, which the firmware
+treats as a build that is not a release."""
 
 import argparse
+import hashlib
+import hmac
+import os
 import struct
 import subprocess
 import sys
@@ -24,6 +32,8 @@ import tempfile
 from pathlib import Path
 
 FLASH_BASE = 0x08000000
+KEY_SIZE = 16
+ID_SIZE = KEY_SIZE + 32
 
 
 def stm32_crc32(data: bytes) -> int:
@@ -82,14 +92,45 @@ def main() -> None:
         sys.exit(f"image_crc: CRC word at 0x{crc_offset:x} is not the last word of the "
                  f"{len(image)} B image")
 
-    crc = stm32_crc32(image[:crc_offset])
+    id_offset = symbol_address(args.nm, args.elf, "_image_id") - FLASH_BASE
+    if id_offset + ID_SIZE != crc_offset:
+        sys.exit(f"image_crc: .image_id at 0x{id_offset:x} does not end at the CRC word")
+
+    key = release_key()
+    tag_offset = id_offset + KEY_SIZE
+    image = bytearray(image)
+    image[id_offset:tag_offset] = key
+    tag = bytes(32)
+    if any(key):
+        # Must match lib/firmware_id: HMAC over the digest of everything before the tag.
+        tag = hmac.new(key, hashlib.sha256(image[:tag_offset]).digest(), hashlib.sha256).digest()
+    image[tag_offset:crc_offset] = tag
+    crc = stm32_crc32(bytes(image[:crc_offset]))
+
     with tempfile.TemporaryDirectory() as tmp:
+        id_bin = Path(tmp) / "id.bin"
+        id_bin.write_bytes(key + tag)
         word = Path(tmp) / "crc.bin"
         word.write_bytes(struct.pack("<I", crc))
-        subprocess.run([args.objcopy, f"--update-section=.image_crc={word}", str(args.elf)],
-                       check=True)
+        subprocess.run([args.objcopy, f"--update-section=.image_id={id_bin}",
+                        f"--update-section=.image_crc={word}", str(args.elf)], check=True)
     subprocess.run([args.objcopy, "-O", "binary", str(args.elf), str(args.bin)], check=True)
-    print(f"image CRC 0x{crc:08x} over {crc_offset} B")
+    digest = hashlib.sha256(args.bin.read_bytes()).hexdigest()
+    kind = "release" if any(key) else "development"
+    print(f"image CRC 0x{crc:08x} over {crc_offset} B, {kind} build, sha256 {digest}")
+
+
+def release_key() -> bytes:
+    text = os.environ.get("ROSBOT_FW_RELEASE_KEY", "")
+    if not text:
+        return bytes(KEY_SIZE)
+    try:
+        key = bytes.fromhex(text)
+    except ValueError:
+        key = b""
+    if len(key) != KEY_SIZE:
+        sys.exit(f"image_crc: ROSBOT_FW_RELEASE_KEY must be {KEY_SIZE * 2} hex digits")
+    return key
 
 
 if __name__ == "__main__":

@@ -49,6 +49,10 @@ inline constexpr BatteryAdcConfig battery_adc_config = {
     .divider = (5.6e4 + 1.0e4) / 1.0e4,
     .correction = 0.986f,
     .adc_resolution_scale = 1.0f / ADC_MAX_VALUE,
+    // Based on real measurements: ROSbot 3, 2026-12-11, nearly empty pack,
+    // SBC running, sensors off: 10.3 V on a multimeter at the pack terminals,
+    // 10.10 V read by the MCU.
+    .soc_offset_v = 0.2f,
 };
 
 // ───────── Buttons ─────────

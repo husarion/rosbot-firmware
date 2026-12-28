@@ -33,8 +33,8 @@ class WheelCmdSubscriber : public MavlinkSubscriberInterface {
     for (const float v : s.velocity) {
       if (!std::isfinite(v)) return;
     }
-    // setVelocities feeds the 500 ms motor watchdog; bridge dropout
-    // auto-stops the wheels.
+    // setVelocities feeds the 300 ms motor watchdog; bridge dropout
+    // auto-stops the wheels until a zero command.
     motors_.setVelocities(s.velocity);
   }
 

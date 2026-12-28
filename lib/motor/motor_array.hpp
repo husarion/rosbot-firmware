@@ -18,6 +18,7 @@
 
 #include <atomic>
 
+#include "body_speed_limit.hpp"
 #include "freertos.hpp"
 #include "motor_interface.hpp"
 #include "pin.hpp"
@@ -44,12 +45,15 @@ struct MotorsData {
 /// Pattern identical to RangeArray.
 class MotorArray {
  public:
-  static constexpr uint32_t WATCHDOG_TIMEOUT_MS = 500;
+  // Worst gap between wheel commands measured on ROSbot XL under full CPU
+  // load was 78 ms (docs/safety.md, 2026-12-11).
+  static constexpr uint32_t WATCHDOG_TIMEOUT_MS = 300;
 
   /// Motors beyond MAX_NUM_MOTORS are ignored.
   MotorArray(etl::span<MotorInterface* const> motors,
              const WheelMonitorConfig& wheel_monitor,
-             etl::span<const DriverGroupConfig> drivers = {});
+             etl::span<const DriverGroupConfig> drivers = {},
+             const BodySpeedLimitConfig& speed_limit = {});
 
   /// Init driver pins + all motors.
   void init();
@@ -108,6 +112,16 @@ class MotorArray {
   // ── watchdog ─────────────────────────────────────────────
   void feedWatchdog();
   bool isWatchdogExpired() const;
+  /// Latched at boot and on every watchdog expiry: the wheels brake until a
+  /// command with all velocities zero arrives, so a command still being sent
+  /// when the link returns or the MCU restarts cannot start the robot.
+  bool awaitingZeroCommand() const {
+    return awaiting_zero_.load(std::memory_order_relaxed);
+  }
+  /// True while that latch is holding back a non-zero command.
+  bool isCommandRefused() const {
+    return command_refused_.load(std::memory_order_relaxed);
+  }
   void enableWatchdog() {
     watchdog_enabled_.store(true, std::memory_order_relaxed);
   }
@@ -126,11 +140,14 @@ class MotorArray {
  private:
   etl::span<MotorInterface* const> motors_;
   etl::span<const DriverGroupConfig> drivers_;
+  BodySpeedLimitConfig speed_limit_;
   MotorsData data_ = {};
 
   // watchdog
   std::atomic<uint32_t> last_cmd_time_{0};
   std::atomic<bool> watchdog_enabled_{false};
+  std::atomic<bool> awaiting_zero_{true};
+  std::atomic<bool> command_refused_{false};
   std::atomic<bool> drivers_enabled_{false};
   std::atomic<bool> inhibited_{false};
   uint32_t last_update_us_ = 0;

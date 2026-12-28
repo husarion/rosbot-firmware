@@ -13,8 +13,9 @@
  * limitations under the License.
  */
 
-/* STM32F407ZGT6. Flash sector 11 (0x080E0000, 128 KB) belongs to
- * lib/persistent_config, so the image ends at the sector 10 boundary.
+/* STM32F407ZGT6. Flash sector 10 (0x080C0000, 128 KB) belongs to
+ * lib/firmware_id and sector 11 (0x080E0000) to lib/persistent_config, so
+ * the image has to end before sector 10.
  * CCM RAM holds nothing: startup never clears it and lib/fault keeps its
  * reset marker at its top. Its bottom holds the startup RAM test result
  * (boards/stm32f407/reset_handler.S). The image ends with .image_crc, which
@@ -33,7 +34,7 @@ MEMORY
 {
   CCMRAM (xrw) : ORIGIN = 0x10000000, LENGTH = 64K
   RAM    (xrw) : ORIGIN = 0x20000000, LENGTH = 128K
-  FLASH  (rx)  : ORIGIN = 0x08000000, LENGTH = 896K
+  FLASH  (rx)  : ORIGIN = 0x08000000, LENGTH = 768K
 }
 
 SECTIONS
@@ -130,7 +131,16 @@ SECTIONS
     _edata = .;
   } >RAM AT> FLASH
 
-  _image_crc_lma = ALIGN(LOADADDR(.data) + SIZEOF(.data), 4);
+  /* Release key (16 B) + HMAC tag (32 B), filled after the link like the
+   * CRC; lib/firmware_id reads them. */
+  _image_id_lma = ALIGN(LOADADDR(.data) + SIZEOF(.data), 4);
+  .image_id _image_id_lma : AT(_image_id_lma)
+  {
+    _image_id = .;
+    KEEP(*(.image_id))
+  } >FLASH
+
+  _image_crc_lma = _image_id_lma + SIZEOF(.image_id);
   .image_crc _image_crc_lma : AT(_image_crc_lma)
   {
     _image_crc = .;

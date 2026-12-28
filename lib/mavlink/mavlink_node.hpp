@@ -59,6 +59,8 @@ class MavlinkNode {
     diag_serial_ = serial;
     diag_mutex_ = mutex;
   }
+  /// Replaces MavlinkNodeConfig::boot_banner; `text` must outlive the node.
+  void setBootBanner(const char* text) { cfg_.boot_banner = text; }
   /// Logged as an error STATUSTEXT after the boot banner on every connection.
   void setBootNotice(const char* text) { boot_notice_ = text; }
   /// Reported as MAV_STATE_CRITICAL in HEARTBEAT. Call from the link task.

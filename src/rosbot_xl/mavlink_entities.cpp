@@ -13,15 +13,19 @@
 // limitations under the License.
 
 #include <cmath>
+#include <cstring>
 
+#include "commands/firmware_check_command.hpp"
 #include "commands/imu_calibration_command.hpp"
 #include "commands/mcu_id_command.hpp"
 #include "commands/power_board_info_command.hpp"
 #include "ethernet.hpp"
+#include "firmware_id.hpp"
 #include "mavlink_node.hpp"
 #include "publishers/battery_publisher.hpp"
 #include "publishers/buttons_publisher.hpp"
 #include "publishers/diagnostics_publisher.hpp"
+#include "publishers/firmware_id_publisher.hpp"
 #include "publishers/imu_calibration_publisher.hpp"
 #include "publishers/imu_publisher.hpp"
 #include "publishers/joint_state_publisher.hpp"
@@ -83,9 +87,23 @@ static void fillDiagnostics(mavlink_rosbot_diagnostics_t& d) {
 static MavlinkDiagnosticsPublisher diagnostics_pub({.fill = fillDiagnostics,
                                                     .period_ms = 1000});
 
+// Runs in the link task, the only one that writes the identity history.
+static void fillFirmwareId(mavlink_rosbot_firmware_id_t& out) {
+  if (power_board.hasFirmwareSha256()) {
+    firmware_id::setPowerBoardSha256(power_board.firmwareSha256());
+    std::memcpy(out.power_board_sha256, power_board.firmwareSha256(),
+                sizeof(out.power_board_sha256));
+  }
+  firmware_id::update();
+  std::memcpy(out.sha256, firmware_id::imageSha256(), sizeof(out.sha256));
+  firmware_id::session(out.session);
+}
+
+static MavlinkFirmwareIdPublisher firmware_id_pub(fillFirmwareId, 5000);
+
 static MavlinkPublisherInterface* s_publishers[] = {
-    &battery_pub,     &imu_pub,     &imu_calibration_pub,
-    &joint_state_pub, &buttons_pub, &diagnostics_pub};
+    &battery_pub, &imu_pub,         &imu_calibration_pub, &joint_state_pub,
+    &buttons_pub, &diagnostics_pub, &firmware_id_pub};
 
 // Subscribers (commands: bridge → MCU)
 static const PanelLedConfig s_panel_leds[] = {
@@ -109,11 +127,16 @@ static PowerBoardVersions readPowerBoardVersions() {
 }
 static PowerBoardInfoCommand power_board_info_cmd(readPowerBoardVersions);
 static ImuCalibrationCommand imu_calibration_cmd;
+static FirmwareCheckCommand firmware_check_cmd([] {
+  firmware_id::flagPowerBoard();
+  firmware_id::update();
+});
 
 static MavlinkSubscriberInterface* s_subscribers[] = {
     &wheel_cmd_sub,       &leds_sub,
     &led_strip_sub,       &mcu_id_cmd,
-    &imu_calibration_cmd, &power_board_info_cmd};
+    &imu_calibration_cmd, &power_board_info_cmd,
+    &firmware_check_cmd};
 
 static MavlinkNodeConfig mavlink_cfg = {
     .sysid = 1,
