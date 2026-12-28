@@ -542,6 +542,21 @@ PC for exceptions and the task name for a stack overflow or a task stall. On the
 firmware fault" after the boot banner, and `/diagnostics` shows the cause
 (e.g. "hard fault at 0x08012e9e", resolve with `arm-none-eabi-addr2line`).
 
+### Body speed limit
+
+`lib/motor/body_speed_limit.hpp`, called from `MotorArray::setVelocities()`,
+the only way for wheel targets to get in. On rosbot_xl it computes the body
+speed from the four targets (mecanum forward kinematics) and scales all of
+them by one factor down to `body_speed_limit_config.max_speed` (0.8 m/s). A
+per-wheel limit cannot do this: 16.3 rad/s per wheel gives 0.8 m/s forward
+but only 0.57 m/s on a mecanum diagonal, and clamping single wheels bends the
+path. The per-wheel `MAX_VELOCITY` is applied by the same scaling.
+
+The MCU does not know which wheels are fitted. Fixed wheels fit the same
+formula, but their radius is 0.048 m, not 0.049 m, so the robot is held at
+0.78 m/s with them. ROSbot 3 leaves the limit off (`max_speed` 0). It limits
+the targets, not the measured speed; the PID holds the wheels to them.
+
 ### Wheel monitor
 
 `lib/motor/wheel_monitor.hpp` cross-checks, per wheel and every control
