@@ -22,9 +22,11 @@
 
 MotorArray::MotorArray(etl::span<MotorInterface* const> motors,
                        const WheelMonitorConfig& wheel_monitor,
-                       etl::span<const DriverGroupConfig> drivers)
+                       etl::span<const DriverGroupConfig> drivers,
+                       const BodySpeedLimitConfig& speed_limit)
     : motors_(motors.first(etl::min(motors.size(), size_t{MAX_NUM_MOTORS}))),
       drivers_(drivers),
+      speed_limit_(speed_limit),
       monitors_{WheelMonitor(wheel_monitor), WheelMonitor(wheel_monitor),
                 WheelMonitor(wheel_monitor), WheelMonitor(wheel_monitor)} {}
 
@@ -72,9 +74,12 @@ bool MotorArray::checkFaults() const {
 
 void MotorArray::setVelocities(const float* velocities) {
   if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(10)) == pdTRUE) {
+    float limited[MAX_NUM_MOTORS] = {};
+    for (size_t i = 0; i < motors_.size(); ++i) limited[i] = velocities[i];
+    limitBodySpeed(limited, speed_limit_);
     bool all_zero = true;
     for (size_t i = 0; i < motors_.size(); ++i) {
-      motors_[i]->setVelocity(velocities[i]);
+      motors_[i]->setVelocity(limited[i]);
       if (velocities[i] != 0.0f) all_zero = false;
     }
     // Checked here too: a late command can beat the control task to it.

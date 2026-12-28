@@ -239,6 +239,15 @@ inline constexpr uint32_t MOTOR_PWM_FREQ = 20000;  // 20 kHz
 inline constexpr float MAX_VELOCITY = 23.0f;
 inline constexpr float MIN_VELOCITY = 0.0f;
 
+// Highest speed the machinery risk assessment allows, in any direction. The
+// SBC cannot raise it. The radius is the measured one of the mecanum wheels
+// (rosbot_ros controllers.yaml); the fixed wheels are 0.048 m.
+inline constexpr BodySpeedLimitConfig body_speed_limit_config = {
+    .wheel_radius = 0.049f,
+    .max_speed = 0.8f,
+    .max_wheel_velocity = MAX_VELOCITY,
+};
+
 // Table 2:
 // https://www.analog.com/media/en/technical-documentation/data-sheets/max22205.pdf
 inline constexpr Pin ILIM1{Port::E, 10};

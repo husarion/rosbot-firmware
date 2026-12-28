@@ -46,14 +46,19 @@ constexpr WheelMonitorConfig kMonitor = {.stall_duty = 0.6f,
                                          .encoder_trip_ms = 100};
 constexpr float kZero[4] = {};
 constexpr float kDrive[4] = {5.0f, 5.0f, 5.0f, 5.0f};
+constexpr BodySpeedLimitConfig kLimit = {
+    .wheel_radius = 0.049f, .max_speed = 0.8f, .max_wheel_velocity = 23.0f};
 constexpr float kOneWheel[4] = {0.0f, 0.0f, 0.0f, 0.1f};
 
 struct Rig {
   FakeMotor m[4];
   MotorInterface* ptrs[4] = {&m[0], &m[1], &m[2], &m[3]};
-  MotorArray array{ptrs, kMonitor};
+  MotorArray array;
 
-  Rig() { array.init(); }
+  explicit Rig(const BodySpeedLimitConfig& limit = {})
+      : array(ptrs, kMonitor, {}, limit) {
+    array.init();
+  }
 
   // 200 Hz control task, with a 100 Hz command stream unless cmd is null.
   void run(uint32_t ms, const float* cmd) {
@@ -138,6 +143,21 @@ void test_one_turning_wheel_is_not_a_zero_command() {
   TEST_ASSERT_FALSE(r.moving());
 }
 
+void test_a_raw_wheel_command_is_limited() {
+  constexpr float kFast[4] = {23.0f, 23.0f, 23.0f, 23.0f};
+  Rig r(kLimit);
+  r.run(20, kZero);
+  r.array.setVelocities(kFast);
+  for (const auto& m : r.m) TEST_ASSERT_FLOAT_WITHIN(0.01f, 16.33f, m.target);
+}
+
+void test_no_limit_by_default() {
+  constexpr float kFast[4] = {30.0f, 29.0f, 28.0f, 27.0f};
+  Rig r;
+  r.array.setVelocities(kFast);
+  for (int i = 0; i < 4; ++i) TEST_ASSERT_EQUAL_FLOAT(kFast[i], r.m[i].target);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_needs_a_zero_command_first);
@@ -146,5 +166,7 @@ int main() {
   RUN_TEST(test_a_gap_below_the_timeout_keeps_driving);
   RUN_TEST(test_a_late_command_that_beats_the_control_task_is_refused);
   RUN_TEST(test_one_turning_wheel_is_not_a_zero_command);
+  RUN_TEST(test_a_raw_wheel_command_is_limited);
+  RUN_TEST(test_no_limit_by_default);
   return UNITY_END();
 }

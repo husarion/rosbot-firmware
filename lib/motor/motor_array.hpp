@@ -18,6 +18,7 @@
 
 #include <atomic>
 
+#include "body_speed_limit.hpp"
 #include "freertos.hpp"
 #include "motor_interface.hpp"
 #include "pin.hpp"
@@ -51,7 +52,8 @@ class MotorArray {
   /// Motors beyond MAX_NUM_MOTORS are ignored.
   MotorArray(etl::span<MotorInterface* const> motors,
              const WheelMonitorConfig& wheel_monitor,
-             etl::span<const DriverGroupConfig> drivers = {});
+             etl::span<const DriverGroupConfig> drivers = {},
+             const BodySpeedLimitConfig& speed_limit = {});
 
   /// Init driver pins + all motors.
   void init();
@@ -138,6 +140,7 @@ class MotorArray {
  private:
   etl::span<MotorInterface* const> motors_;
   etl::span<const DriverGroupConfig> drivers_;
+  BodySpeedLimitConfig speed_limit_;
   MotorsData data_ = {};
 
   // watchdog
