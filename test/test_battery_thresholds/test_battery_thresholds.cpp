@@ -17,6 +17,7 @@
 #include <cmath>
 
 #include "battery_interface.hpp"
+#include "battery_stop.hpp"
 
 namespace {
 
@@ -72,11 +73,25 @@ void test_nan_after_low_releases_the_latch() {
   TEST_ASSERT_FALSE(b.isLow());
 }
 
+void test_stop_needs_an_unbroken_critical_period() {
+  BatteryStop stop;
+  constexpr uint32_t kStart = UINT32_MAX - 1000;  // across the wrap
+  TEST_ASSERT_FALSE(stop.update(true, kStart));
+  TEST_ASSERT_FALSE(stop.update(true, kStart + BatteryStop::kTripMs - 1));
+  TEST_ASSERT_FALSE(stop.update(false, kStart + BatteryStop::kTripMs));
+  const uint32_t again = kStart + BatteryStop::kTripMs + 1;
+  TEST_ASSERT_FALSE(stop.update(true, again));
+  TEST_ASSERT_FALSE(stop.update(true, again + BatteryStop::kTripMs - 1));
+  TEST_ASSERT_TRUE(stop.update(true, again + BatteryStop::kTripMs));
+  TEST_ASSERT_FALSE(stop.update(false, again + BatteryStop::kTripMs + 1));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_low_trips_below_threshold_and_clears_above_hysteresis);
   RUN_TEST(test_critical_has_its_own_state);
   RUN_TEST(test_unknown_percentage_never_trips);
   RUN_TEST(test_nan_after_low_releases_the_latch);
+  RUN_TEST(test_stop_needs_an_unbroken_critical_period);
   return UNITY_END();
 }

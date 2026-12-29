@@ -64,6 +64,13 @@ void MotorArray::disableDrivers() {
   drivers_enabled_.store(false, std::memory_order_relaxed);
 }
 
+void MotorArray::setBatteryLock(bool locked) {
+  if (locked == isLockedForBattery()) return;
+  // Before the release, so a command still being sent cannot start the wheels.
+  if (!locked) awaiting_zero_.store(true, std::memory_order_seq_cst);
+  battery_locked_.store(locked, std::memory_order_seq_cst);
+}
+
 bool MotorArray::checkFaults() const {
   for (const auto& driver : drivers_)
     if (!driver.fault_pin.read()) return true;
@@ -125,6 +132,7 @@ void MotorArray::update() {
       // wheels move again only on a fresh one, without a stale integral.
       motors_[i]->update(dt, !driver_fault && !wheel_fault && !isInhibited() &&
                                  !isLockedForPowerOff() &&
+                                 !isLockedForBattery() &&
                                  !awaitingZeroCommand());
       const auto d = motors_[i]->getData();
       if (!wheel_fault) wheel_fault = updateWheelLatch(i, d, now_ms);

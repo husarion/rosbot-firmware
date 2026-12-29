@@ -165,7 +165,9 @@ void rangeTask(void* p) {
 void linkTask(void* p) {
   TickType_t period = taskGetPeriod(p);
   TickType_t wake_time = xTaskGetTickCount();
-  CriticalStateReporter critical_state;
+  // Its charge level is a linear map of one voltage sample, too coarse to stop
+  // the robot on.
+  CriticalStateReporter critical_state(/*stop_on_critical_battery=*/false);
   while (true) {
     task_watchdog::feed(s_wd_link);
     critical_state.update();

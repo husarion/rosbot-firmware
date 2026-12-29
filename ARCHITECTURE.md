@@ -306,9 +306,15 @@ monitor (see "Wheel monitor" under "Patterns"). The `Link` task's
 `MAV_STATE_CRITICAL` in HEARTBEAT plus one STATUSTEXT per transition (the
 bridge does not read `system_status` yet, so on the ROS side only the
 STATUSTEXT log shows it); the
-status LED shows SOS for either motor fault. A critical battery only signals —
-the percentage is a linear map of one voltage sample, so it does not stop
-the motors.
+status LED shows SOS for either motor fault. On rosbot_xl a battery that
+stays critical (below 5 %) for 5 s (`BatteryStop`) also brakes the wheels
+until it is above 7 % and a zero-velocity command arrives. On rosbot it only
+signals: the percentage there is a linear map of one voltage sample.
+
+The motor supply switch on the Power Board (`VS_SW_CH1`, ParamFlags_1 bit 8,
+writable over UART) is not used for stopping. It also feeds the arm and the
+user power output, and without it the motor drivers cannot brake: the robot
+could roll away on a slope.
 
 ---
 

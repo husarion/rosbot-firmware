@@ -250,7 +250,7 @@ void motorControlTask(void* p) {
     const bool may_drive =
         g_motors.isDriversEnabled() && !g_motors.hasFault() &&
         !g_motors.isWatchdogExpired() && !g_motors.awaitingZeroCommand() &&
-        !g_motors.isLockedForPowerOff();
+        !g_motors.isLockedForPowerOff() && !g_motors.isLockedForBattery();
     bool wheel_active = false;
     for (uint8_t i = 0; i < data.data.count; ++i) {
       wheel_active |=
@@ -325,7 +325,7 @@ void shutdownTask(void* p) {
 void linkTask(void* p) {
   TickType_t period = taskGetPeriod(p);
   TickType_t wake_time = xTaskGetTickCount();
-  CriticalStateReporter critical_state;
+  CriticalStateReporter critical_state(/*stop_on_critical_battery=*/true);
 
   while (true) {
     task_watchdog::feed(s_wd_link);
