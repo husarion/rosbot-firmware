@@ -15,6 +15,10 @@ parallel lineages until MAVLink merged into `jazzy` in 2.0.0.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-29
+
+More cases that brake or lock the ROSbot XL wheels. The bridge did not change since 2.6.0.
+
 ### Changed
 
 - ROSbot XL: the power button brakes the wheels at once and keeps them braked until power-off. Before, the robot could keep driving until the SBC had shut down.
