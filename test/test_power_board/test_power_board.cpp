@@ -258,6 +258,25 @@ void test_out_of_range_temperature_reads_nan() {
   TEST_ASSERT_FLOAT_WITHIN(1e-4f, -100.0f, pb.getData().temperature);
 }
 
+void test_only_a_fast_pb_can_be_silent() {
+  s_now_ms = 5000;
+  PowerBoard never = makeBoard();
+  TEST_ASSERT_FALSE(never.silent(60000));
+  PowerBoard slow = makeBoard();
+  feed(frame(1, boardInfoArgs("v1.0.2", "r")));
+  slow.update();
+  TEST_ASSERT_FALSE(slow.silent(60000));
+  PowerBoard fast = makeBoard();
+  feed(frame(1, boardInfoArgs("v1.2.0", "r")));
+  fast.update();
+  TEST_ASSERT_FALSE(fast.silent(5999));
+  TEST_ASSERT_TRUE(fast.silent(6000));
+  s_now_ms = 7000;
+  feed(frame(2, batteryArgs(12000, 20, 0, 0, 1, 0, 1)));
+  fast.update();
+  TEST_ASSERT_FALSE(fast.silent(7100));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_requests_are_encoded_as_hex_frames);
@@ -271,5 +290,6 @@ int main() {
   RUN_TEST(test_implausible_voltage_drops_the_whole_frame);
   RUN_TEST(test_frame_without_battery_marks_it_absent);
   RUN_TEST(test_out_of_range_temperature_reads_nan);
+  RUN_TEST(test_only_a_fast_pb_can_be_silent);
   return UNITY_END();
 }
