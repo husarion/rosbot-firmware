@@ -256,7 +256,7 @@ SAFETY = 6     (highest; only the Watchdog task)
 | Imu | SENSORS | 100 | same as rosbot |
 | LedStrip | OBSERVING | 30 | Drain `led_strip_queue`, render via SPI; without a frame for 1 s, moving animation while the robot moves, else the idle animation (blocks ~1.5 s, aborts when motion starts) |
 | MotorControl | CONTROL | 200 | same as rosbot |
-| Shutdown | OBSERVING | 3 | Detect graceful shutdown signal from power board, stop scheduler |
+| Shutdown | OBSERVING | 50 | Power button signal from the Power Board (high for 5 samples, 100 ms): brake the wheels until power-off, ask the SBC to shut down, confirm to the Power Board after 10 s |
 | Link | COMMUNICATION | 1000 | same as rosbot |
 | Watchdog | SAFETY | 50 | same as rosbot |
 
@@ -306,9 +306,15 @@ monitor (see "Wheel monitor" under "Patterns"). The `Link` task's
 `MAV_STATE_CRITICAL` in HEARTBEAT plus one STATUSTEXT per transition (the
 bridge does not read `system_status` yet, so on the ROS side only the
 STATUSTEXT log shows it); the
-status LED shows SOS for either motor fault. A critical battery only signals —
-the percentage is a linear map of one voltage sample, so it does not stop
-the motors.
+status LED shows SOS for either motor fault. On rosbot_xl a battery that
+stays critical (below 5 %) for 5 s (`BatteryStop`) also brakes the wheels
+until it is above 7 % and a zero-velocity command arrives. On rosbot it only
+signals: the percentage there is a linear map of one voltage sample.
+
+The motor supply switch on the Power Board (`VS_SW_CH1`, ParamFlags_1 bit 8,
+writable over UART) is not used for stopping. It also feeds the arm and the
+user power output, and without it the motor drivers cannot brake: the robot
+could roll away on a slope.
 
 ---
 

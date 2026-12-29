@@ -15,13 +15,18 @@
 #pragma once
 
 #include "battery_interface.hpp"
+#include "battery_stop.hpp"
 #include "mavlink_node.hpp"
 #include "motor_array.hpp"
+#include "time_base.hpp"
 
 // Run from the link task only: isCritical() keeps hysteresis state, and
 // STATUSTEXT formatting needs that task's stack.
 class CriticalStateReporter {
  public:
+  explicit CriticalStateReporter(bool stop_on_critical_battery)
+      : stop_on_critical_battery_(stop_on_critical_battery) {}
+
   void update() {
     const bool driver_fault = g_motors.hasDriverFault();
     const MotorArray::WheelFaultInfo wheel = g_motors.wheelFault();
@@ -32,7 +37,12 @@ class CriticalStateReporter {
     report(motor_fault_, driver_fault, "Motor driver fault");
     reportWheel(wheel);
     report(battery_critical_, battery_critical, "Battery critical");
+    g_motors.setBatteryLock(
+        stop_on_critical_battery_ &&
+        battery_stop_.update(battery_critical, time_boot_ms()));
+    reportBatteryLock(g_motors.isLockedForBattery());
     reportRefusedCommand(g_motors.isCommandRefused());
+    reportPowerOff(g_motors.isLockedForPowerOff());
   }
 
  private:
@@ -67,6 +77,22 @@ class CriticalStateReporter {
                                : "Wheels unlocked by a zero velocity command");
   }
 
+  void reportBatteryLock(bool locked) {
+    if (locked == battery_locked_) return;
+    battery_locked_ = locked;
+    g_mavlink_node.log(locked ? MAV_SEVERITY_CRITICAL : MAV_SEVERITY_NOTICE,
+                       locked
+                           ? "Battery critical: wheels locked, charge it"
+                           : "Battery recovered: wheels need a zero command");
+  }
+
+  void reportPowerOff(bool locked) {
+    if (locked == power_off_locked_) return;
+    power_off_locked_ = locked;
+    g_mavlink_node.log(MAV_SEVERITY_NOTICE,
+                       "Power button: wheels locked until power-off");
+  }
+
   // STATUSTEXT carries 50 chars; "Wheel fault fl_wheel_joint: " takes 28.
   static const char* describe(WheelFault fault) {
     switch (fault) {
@@ -87,4 +113,8 @@ class CriticalStateReporter {
   WheelFault wheel_fault_ = WheelFault::kNone;
   bool battery_critical_ = false;
   bool command_refused_ = false;
+  bool power_off_locked_ = false;
+  bool battery_locked_ = false;
+  const bool stop_on_critical_battery_;
+  BatteryStop battery_stop_;
 };

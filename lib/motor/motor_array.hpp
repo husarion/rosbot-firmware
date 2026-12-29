@@ -97,6 +97,20 @@ class MotorArray {
   bool isInhibited() const {
     return inhibited_.load(std::memory_order_relaxed);
   }
+  /// Brakes every motor until reset: the robot is being switched off. Not a
+  /// fault, so hasFault() leaves it out.
+  void lockForPowerOff() {
+    power_off_locked_.store(true, std::memory_order_relaxed);
+  }
+  bool isLockedForPowerOff() const {
+    return power_off_locked_.load(std::memory_order_relaxed);
+  }
+  /// Brakes every motor while the battery is critical. After the release the
+  /// wheels still need a zero-velocity command. Not a fault either.
+  void setBatteryLock(bool locked);
+  bool isLockedForBattery() const {
+    return battery_locked_.load(std::memory_order_relaxed);
+  }
   bool isDriversEnabled() const {
     return drivers_enabled_.load(std::memory_order_relaxed);
   }
@@ -150,6 +164,8 @@ class MotorArray {
   std::atomic<bool> command_refused_{false};
   std::atomic<bool> drivers_enabled_{false};
   std::atomic<bool> inhibited_{false};
+  std::atomic<bool> power_off_locked_{false};
+  std::atomic<bool> battery_locked_{false};
   uint32_t last_update_us_ = 0;
 
   // driver fault latch

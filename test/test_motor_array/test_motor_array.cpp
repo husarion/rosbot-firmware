@@ -158,6 +158,41 @@ void test_no_limit_by_default() {
   for (int i = 0; i < 4; ++i) TEST_ASSERT_EQUAL_FLOAT(kFast[i], r.m[i].target);
 }
 
+void test_power_off_lock_holds_until_reset() {
+  Rig r;
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  TEST_ASSERT_TRUE(r.moving());
+  r.array.lockForPowerOff();
+  r.run(5, nullptr);
+  TEST_ASSERT_FALSE(r.moving());
+  r.run(1000, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+  TEST_ASSERT_FALSE(r.array.hasFault());
+}
+
+void test_battery_lock_needs_a_zero_command_after_release() {
+  Rig r;
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  r.array.setBatteryLock(true);
+  r.run(5, nullptr);
+  TEST_ASSERT_FALSE(r.moving());
+  r.run(20, kZero);
+  r.run(1000, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+  TEST_ASSERT_FALSE(r.array.hasFault());
+  r.array.setBatteryLock(false);
+  r.run(1000, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  TEST_ASSERT_TRUE(r.moving());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_needs_a_zero_command_first);
@@ -168,5 +203,7 @@ int main() {
   RUN_TEST(test_one_turning_wheel_is_not_a_zero_command);
   RUN_TEST(test_a_raw_wheel_command_is_limited);
   RUN_TEST(test_no_limit_by_default);
+  RUN_TEST(test_power_off_lock_holds_until_reset);
+  RUN_TEST(test_battery_lock_needs_a_zero_command_after_release);
   return UNITY_END();
 }
