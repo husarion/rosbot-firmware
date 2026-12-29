@@ -124,6 +124,7 @@ void MotorArray::update() {
       // cycle: setpoints that arrive during a fault are dropped, and the
       // wheels move again only on a fresh one, without a stale integral.
       motors_[i]->update(dt, !driver_fault && !wheel_fault && !isInhibited() &&
+                                 !isLockedForPowerOff() &&
                                  !awaitingZeroCommand());
       const auto d = motors_[i]->getData();
       if (!wheel_fault) wheel_fault = updateWheelLatch(i, d, now_ms);

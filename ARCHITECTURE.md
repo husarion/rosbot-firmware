@@ -256,7 +256,7 @@ SAFETY = 6     (highest; only the Watchdog task)
 | Imu | SENSORS | 100 | same as rosbot |
 | LedStrip | OBSERVING | 30 | Drain `led_strip_queue`, render via SPI; without a frame for 1 s, moving animation while the robot moves, else the idle animation (blocks ~1.5 s, aborts when motion starts) |
 | MotorControl | CONTROL | 200 | same as rosbot |
-| Shutdown | OBSERVING | 3 | Detect graceful shutdown signal from power board, stop scheduler |
+| Shutdown | OBSERVING | 50 | Power button signal from the Power Board (high for 5 samples, 100 ms): brake the wheels until power-off, ask the SBC to shut down, confirm to the Power Board after 10 s |
 | Link | COMMUNICATION | 1000 | same as rosbot |
 | Watchdog | SAFETY | 50 | same as rosbot |
 

@@ -63,7 +63,7 @@ TaskConfig tasks[] = {
     {"Imu", Priority::SENSORS, Stack::M, 100, imuTask},
     {"LedStrip", Priority::OBSERVING, Stack::M, 30, ledStripTask},
     {"MotorControl", Priority::CONTROL, Stack::M, 200, motorControlTask},
-    {"Shutdown", Priority::OBSERVING, Stack::M, 3, shutdownTask},
+    {"Shutdown", Priority::OBSERVING, Stack::M, 50, shutdownTask},
     {"Link", Priority::COMMUNICATION, Stack::XXL, 1000, linkTask},
     {"Watchdog", Priority::SAFETY, Stack::S, 50, watchdogTask},
 };
@@ -249,7 +249,8 @@ void motorControlTask(void* p) {
 
     const bool may_drive =
         g_motors.isDriversEnabled() && !g_motors.hasFault() &&
-        !g_motors.isWatchdogExpired() && !g_motors.awaitingZeroCommand();
+        !g_motors.isWatchdogExpired() && !g_motors.awaitingZeroCommand() &&
+        !g_motors.isLockedForPowerOff();
     bool wheel_active = false;
     for (uint8_t i = 0; i < data.data.count; ++i) {
       wheel_active |=
@@ -301,11 +302,16 @@ void sendShutdownRequest() {
 }  // namespace
 
 void shutdownTask(void* p) {
+  // 100 ms at 50 Hz: a glitch on the line must not stop the robot for good.
+  constexpr uint8_t kConfirmSamples = 5;
   TickType_t period = taskGetPeriod(p);
   TickType_t wake_time = xTaskGetTickCount();
+  uint8_t samples = 0;
 
   while (true) {
-    if (PB_SHD_DETECT.read()) {
+    samples = PB_SHD_DETECT.read() ? samples + 1 : 0;
+    if (samples >= kConfirmSamples) {
+      g_motors.lockForPowerOff();
       sendShutdownRequest();
 
       vTaskDelay(pdMS_TO_TICKS(SHUTDOWN_WAIT_MS));

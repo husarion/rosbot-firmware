@@ -33,6 +33,7 @@ class CriticalStateReporter {
     reportWheel(wheel);
     report(battery_critical_, battery_critical, "Battery critical");
     reportRefusedCommand(g_motors.isCommandRefused());
+    reportPowerOff(g_motors.isLockedForPowerOff());
   }
 
  private:
@@ -67,6 +68,13 @@ class CriticalStateReporter {
                                : "Wheels unlocked by a zero velocity command");
   }
 
+  void reportPowerOff(bool locked) {
+    if (locked == power_off_locked_) return;
+    power_off_locked_ = locked;
+    g_mavlink_node.log(MAV_SEVERITY_NOTICE,
+                       "Power button: wheels locked until power-off");
+  }
+
   // STATUSTEXT carries 50 chars; "Wheel fault fl_wheel_joint: " takes 28.
   static const char* describe(WheelFault fault) {
     switch (fault) {
@@ -87,4 +95,5 @@ class CriticalStateReporter {
   WheelFault wheel_fault_ = WheelFault::kNone;
   bool battery_critical_ = false;
   bool command_refused_ = false;
+  bool power_off_locked_ = false;
 };
