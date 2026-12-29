@@ -91,8 +91,13 @@ std::size_t UdpTransport::read(
     ::select(fd + 1, &rfds, nullptr, nullptr, timeout_ms < 0 ? nullptr : &tv);
   if (sel <= 0) {return 0;}
 
-  ssize_t n = ::recv(fd, buf, len, 0);
-  return (n > 0) ? static_cast<std::size_t>(n) : 0;
+  sockaddr_in sender{};
+  socklen_t sender_len = sizeof(sender);
+  ssize_t n = ::recvfrom(fd, buf, len, 0, reinterpret_cast<sockaddr *>(&sender), &sender_len);
+  // Not connect(): with the MCU link still down it would tie the socket to
+  // the address of another interface.
+  if (n <= 0 || sender.sin_addr.s_addr != peer_addr_.sin_addr.s_addr) {return 0;}
+  return static_cast<std::size_t>(n);
 }
 
 }  // namespace rosbot_mavlink_bridge

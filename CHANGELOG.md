@@ -40,6 +40,7 @@ Fixes from the 2026-10 static firmware audit. HW-tested 2026-10-26 on ROSbot 3 a
 
 ### Fixed
 
+- Bridge: UDP datagrams from any host other than `peer_ip` are ignored, and so are MAVLink messages from another system ID (before, only `HEARTBEAT` and `TIMESYNC` checked it).
 - ROSbot `ranges`: a sensor with no reading (lost or timed out) is published as NaN instead of −inf, which REP-117 reserves for an object closer than the minimum range. Needs the matching bridge; firmware and bridge each stay compatible with the older other half.
 - ROSbot range sensors whose re-initialisation fails are retried with backoff instead of staying dead until reboot.
 - I2C faults (bus lock, NACK storm, stale DMA callback) are recovered without resetting the MCU; IMU reads wait up to 25 ms for BNO055 clock stretching.

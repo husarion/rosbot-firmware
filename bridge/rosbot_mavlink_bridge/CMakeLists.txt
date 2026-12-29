@@ -85,6 +85,9 @@ if(BUILD_TESTING)
   target_include_directories(test_diagnostics_mapper PRIVATE include)
   target_include_directories(test_diagnostics_mapper SYSTEM PRIVATE ${MAVLINK_DIALECT_DIR})
   target_link_libraries(test_diagnostics_mapper diagnostic_msgs::diagnostic_msgs)
+  ament_add_gtest(test_udp_transport test/test_udp_transport.cpp
+    src/transport/udp_transport.cpp)
+  target_include_directories(test_udp_transport PRIVATE include)
   ament_add_gtest(test_firmware_id_check test/test_firmware_id_check.cpp
     src/firmware_id_check.cpp)
   target_include_directories(test_firmware_id_check PRIVATE include)
