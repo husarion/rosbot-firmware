@@ -19,6 +19,7 @@ parallel lineages until MAVLink merged into `jazzy` in 2.0.0.
 
 - ROSbot XL: the power button brakes the wheels at once and keeps them braked until power-off. Before, the robot could keep driving until the SBC had shut down.
 - ROSbot XL: a battery below 5 % for 5 s brakes the wheels until it is charged above 7 % and a zero-velocity command arrives. Before, it was only reported.
+- ROSbot XL: when the wheel drivers lose their supply while the MCU keeps running, the wheels stay locked until it returns and a zero-velocity command arrives. Before, a command still being sent could restart them.
 
 ## [2.6.0] - 2026-12-29
 

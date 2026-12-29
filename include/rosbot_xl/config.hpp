@@ -275,6 +275,11 @@ inline constexpr float MOTOR_RESISTANCE = 2.17f;       // [Ω]
 inline constexpr float MOTOR_BACK_EMF = 0.00994f;      // [V·s/rad]
 inline constexpr float MOTOR_SUPPLY_VOLTAGE = 12.0f;   // [V] nominal
 
+// VMOT_MEAS: the wheel drivers' supply over 75k / 10k, rev 1.1 and 1.2.
+inline constexpr AnalogIn MOTOR_SUPPLY_SENSE{Pin{Port::C, 0}, 10};
+inline constexpr float MOTOR_SUPPLY_ADC_TO_VOLT =
+    3.3f / AnalogIn::kMaxValue * (75.0f + 10.0f) / 10.0f;
+
 // DRV8870 / MAX22205 have no nSLEEP/nFAULT wired to the MCU, so there are no
 // driver groups. The pins the rosbot config uses for them are PC13 (rev 1.1
 // fan, unconnected on rev 1.2), PC14 and PE0 (unconnected) and PE1

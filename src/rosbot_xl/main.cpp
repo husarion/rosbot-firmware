@@ -243,6 +243,7 @@ extern "C" void setup() {
   for (auto* m : {&motor_fl, &motor_fr, &motor_rl, &motor_rr}) {
     m->setSupplyVoltageProvider(supplyVoltage);
   }
+  MOTOR_SUPPLY_SENSE.init();
   g_motors.init();
   power_board.init();
 

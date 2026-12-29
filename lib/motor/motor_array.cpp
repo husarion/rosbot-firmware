@@ -65,10 +65,16 @@ void MotorArray::disableDrivers() {
 }
 
 void MotorArray::setBatteryLock(bool locked) {
-  if (locked == isLockedForBattery()) return;
+  setLock(battery_locked_, locked);
+}
+
+void MotorArray::setSupplyLock(bool locked) { setLock(supply_locked_, locked); }
+
+void MotorArray::setLock(std::atomic<bool>& lock, bool locked) {
+  if (locked == lock.load(std::memory_order_relaxed)) return;
   // Before the release, so a command still being sent cannot start the wheels.
   if (!locked) awaiting_zero_.store(true, std::memory_order_seq_cst);
-  battery_locked_.store(locked, std::memory_order_seq_cst);
+  lock.store(locked, std::memory_order_seq_cst);
 }
 
 bool MotorArray::checkFaults() const {
@@ -130,10 +136,10 @@ void MotorArray::update() {
       // update(dt, false) brakes, which zeroes the target and the PID every
       // cycle: setpoints that arrive during a fault are dropped, and the
       // wheels move again only on a fresh one, without a stale integral.
-      motors_[i]->update(dt, !driver_fault && !wheel_fault && !isInhibited() &&
-                                 !isLockedForPowerOff() &&
-                                 !isLockedForBattery() &&
-                                 !awaitingZeroCommand());
+      motors_[i]->update(dt,
+                         !driver_fault && !wheel_fault && !isInhibited() &&
+                             !isLockedForPowerOff() && !isLockedForBattery() &&
+                             !isLockedForSupply() && !awaitingZeroCommand());
       const auto d = motors_[i]->getData();
       if (!wheel_fault) wheel_fault = updateWheelLatch(i, d, now_ms);
       data_.position[i] = d.position;
