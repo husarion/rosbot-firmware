@@ -41,6 +41,7 @@ class CriticalStateReporter {
         stop_on_critical_battery_ &&
         battery_stop_.update(battery_critical, time_boot_ms()));
     reportBatteryLock(g_motors.isLockedForBattery());
+    reportSupplyLock(g_motors.isLockedForSupply());
     reportRefusedCommand(g_motors.isCommandRefused());
     reportPowerOff(g_motors.isLockedForPowerOff());
   }
@@ -86,6 +87,15 @@ class CriticalStateReporter {
                            : "Battery recovered: wheels need a zero command");
   }
 
+  void reportSupplyLock(bool locked) {
+    if (locked == supply_locked_) return;
+    supply_locked_ = locked;
+    g_mavlink_node.log(
+        locked ? MAV_SEVERITY_CRITICAL : MAV_SEVERITY_NOTICE, "%s",
+        locked ? "Motor supply lost: wheels locked"
+               : "Motor supply back: wheels need a zero command");
+  }
+
   void reportPowerOff(bool locked) {
     if (locked == power_off_locked_) return;
     power_off_locked_ = locked;
@@ -115,6 +125,7 @@ class CriticalStateReporter {
   bool command_refused_ = false;
   bool power_off_locked_ = false;
   bool battery_locked_ = false;
+  bool supply_locked_ = false;
   const bool stop_on_critical_battery_;
   BatteryStop battery_stop_;
 };

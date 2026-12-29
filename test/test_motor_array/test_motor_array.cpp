@@ -16,6 +16,7 @@
 
 // Hardware-free apart from the driver pins, which these tests leave out.
 #include "motor_array.cpp"
+#include "motor_supply_monitor.hpp"
 
 namespace {
 
@@ -193,6 +194,62 @@ void test_battery_lock_needs_a_zero_command_after_release() {
   TEST_ASSERT_TRUE(r.moving());
 }
 
+// The rail drops for `ms` with the drive command still coming, then returns.
+void supplyDip(Rig& r, MotorSupplyMonitor& supply, float volts, uint32_t ms) {
+  for (uint32_t t = 0; t < ms; t += 5) {
+    r.array.setSupplyLock(supply.update(volts));
+    r.run(5, kDrive);
+  }
+}
+
+void test_a_short_supply_loss_needs_a_zero_command() {
+  Rig r;
+  MotorSupplyMonitor supply;
+  r.run(20, kZero);
+  supplyDip(r, supply, 12.0f, 100);
+  TEST_ASSERT_TRUE(r.moving());
+  supplyDip(r, supply, 0.0f, 10);
+  TEST_ASSERT_FALSE(r.moving());
+  TEST_ASSERT_TRUE(r.array.isLockedForSupply());
+  supplyDip(r, supply, 12.0f, 1000);
+  TEST_ASSERT_FALSE(r.array.isLockedForSupply());
+  TEST_ASSERT_FALSE(r.moving());
+  TEST_ASSERT_TRUE(r.array.isCommandRefused());
+  TEST_ASSERT_FALSE(r.array.hasFault());
+  r.run(20, kZero);
+  supplyDip(r, supply, 12.0f, 100);
+  TEST_ASSERT_TRUE(r.moving());
+}
+
+void test_a_zero_command_during_the_supply_loss_does_not_unlock() {
+  Rig r;
+  MotorSupplyMonitor supply;
+  r.run(20, kZero);
+  supplyDip(r, supply, 0.0f, 100);
+  r.run(20, kZero);
+  supplyDip(r, supply, 12.0f, 1000);
+  TEST_ASSERT_FALSE(r.moving());
+}
+
+void test_battery_sag_and_one_bad_sample_keep_driving() {
+  Rig r;
+  MotorSupplyMonitor supply;
+  r.run(20, kZero);
+  supplyDip(r, supply, 6.5f, 1000);
+  supplyDip(r, supply, 0.0f, 5);
+  supplyDip(r, supply, 12.0f, 100);
+  TEST_ASSERT_TRUE(r.moving());
+}
+
+void test_supply_hysteresis() {
+  MotorSupplyMonitor supply;
+  TEST_ASSERT_FALSE(supply.update(5.9f));
+  TEST_ASSERT_TRUE(supply.update(5.9f));
+  TEST_ASSERT_TRUE(supply.update(6.9f));
+  TEST_ASSERT_FALSE(supply.update(7.1f));
+  TEST_ASSERT_FALSE(supply.update(6.1f));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_needs_a_zero_command_first);
@@ -205,5 +262,9 @@ int main() {
   RUN_TEST(test_no_limit_by_default);
   RUN_TEST(test_power_off_lock_holds_until_reset);
   RUN_TEST(test_battery_lock_needs_a_zero_command_after_release);
+  RUN_TEST(test_a_short_supply_loss_needs_a_zero_command);
+  RUN_TEST(test_a_zero_command_during_the_supply_loss_does_not_unlock);
+  RUN_TEST(test_battery_sag_and_one_bad_sample_keep_driving);
+  RUN_TEST(test_supply_hysteresis);
   return UNITY_END();
 }

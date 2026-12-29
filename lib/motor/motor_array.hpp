@@ -111,6 +111,12 @@ class MotorArray {
   bool isLockedForBattery() const {
     return battery_locked_.load(std::memory_order_relaxed);
   }
+  /// Brakes every motor while the motor supply is lost; same release rule as
+  /// the battery lock.
+  void setSupplyLock(bool locked);
+  bool isLockedForSupply() const {
+    return supply_locked_.load(std::memory_order_relaxed);
+  }
   bool isDriversEnabled() const {
     return drivers_enabled_.load(std::memory_order_relaxed);
   }
@@ -166,7 +172,10 @@ class MotorArray {
   std::atomic<bool> inhibited_{false};
   std::atomic<bool> power_off_locked_{false};
   std::atomic<bool> battery_locked_{false};
+  std::atomic<bool> supply_locked_{false};
   uint32_t last_update_us_ = 0;
+
+  void setLock(std::atomic<bool>& lock, bool locked);
 
   // driver fault latch
   static constexpr uint8_t kFaultAssertCycles = 2;

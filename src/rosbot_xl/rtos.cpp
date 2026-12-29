@@ -33,6 +33,7 @@
 #include "mavlink_types.hpp"
 #include "motion_detector.hpp"
 #include "motor_array.hpp"
+#include "motor_supply_monitor.hpp"
 #include "ntc.hpp"
 #include "power_board.hpp"
 #include "rosbot_xl/config.hpp"
@@ -238,11 +239,14 @@ void motorControlTask(void* p) {
   TickType_t wake_time = xTaskGetTickCount();
   JointStateStamped data = {};
   MotionDetector motion;
+  MotorSupplyMonitor supply;
 
   while (true) {
     task_watchdog::feed(s_wd_motor_control);
     data.timestamp_ns = rtos_timestamp_ns();
 
+    g_motors.setSupplyLock(
+        supply.update(MOTOR_SUPPLY_SENSE.read() * MOTOR_SUPPLY_ADC_TO_VOLT));
     g_motors.update();  // updates all motors, including encoders
     data.data = g_motors.getData();
     xQueueOverwrite(joint_state_queue, &data);
@@ -250,7 +254,8 @@ void motorControlTask(void* p) {
     const bool may_drive =
         g_motors.isDriversEnabled() && !g_motors.hasFault() &&
         !g_motors.isWatchdogExpired() && !g_motors.awaitingZeroCommand() &&
-        !g_motors.isLockedForPowerOff() && !g_motors.isLockedForBattery();
+        !g_motors.isLockedForPowerOff() && !g_motors.isLockedForBattery() &&
+        !g_motors.isLockedForSupply();
     bool wheel_active = false;
     for (uint8_t i = 0; i < data.data.count; ++i) {
       wheel_active |=

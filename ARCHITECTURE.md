@@ -316,6 +316,11 @@ writable over UART) is not used for stopping. It also feeds the arm and the
 user power output, and without it the motor drivers cannot brake: the robot
 could roll away on a slope.
 
+That supply can also drop out on its own (switch overcurrent, overheating)
+while the MCU keeps running. The wheel drivers then restart by themselves, so
+`MotorControl` samples `VMOT_MEAS` (PC0) every cycle and `MotorSupplyMonitor`
+locks the wheels until the supply is back and a zero-velocity command arrives.
+
 ---
 
 ## ROS interface
