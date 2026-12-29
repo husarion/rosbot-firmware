@@ -15,11 +15,43 @@ parallel lineages until MAVLink merged into `jazzy` in 2.0.0.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-29
+
+New firmware safety functions; reaction times and test evidence are in [docs/safety.md](docs/safety.md). Use it with the bridge from the same release.
+
+### Added
+
+- Task watchdog: a stuck `MotorControl` or `Link` task stops the PWM and resets the MCU (fault code 11). The hardware watchdog (IWDG) covers the case where the supervisor itself cannot run.
+- Wheel monitor: a stall, a lost or reversed encoder, or an impossible encoder speed brakes every wheel until a zero-velocity command. The log names the wheel.
+- ROSbot XL rev 1.2: 2.0 A or more on a motor for 3 s brakes every wheel the same way.
+- Start-up checks: RAM test after power-on, image CRC (motors stay off on a mismatch) and brown-out reset level 3.
+- The MCU reports the SHA-256 of its image in the boot banner and in the new `ROSBOT_FIRMWARE_ID` message, and keeps a history of the images it ran. The bridge compares it with `expected_firmware_sha256` and reports a mismatch in `diagnostics`. The image is now limited to 768 KB.
+- ROSbot XL LED strip: when no frame arrives for 1 s while the robot moves, the firmware shows an orange moving animation instead of the idle one.
+- `SECURITY.md`: how to report a security problem.
+
+### Changed
+
+- After a command timeout or an MCU restart the wheels stay braked until a zero-velocity command arrives. Before, a command still being sent when the link came back started the robot by itself. A tool that publishes straight to `_motors/cmd` must send zeros first.
+- ROSbot XL is limited to 0.8 m/s in every direction by the firmware, also for raw `_motors/cmd` commands. Before, only the wheels were limited (23 rad/s, ~1.1 m/s forward).
+- The motor command watchdog brakes after 300 ms without a command instead of 500 ms.
+- ROSbot 3: a fully charged battery reads ~100 % instead of ~79 %. The low-battery thresholds stay where they were.
+
+### Fixed
+
+- Bridge: UDP datagrams from any host other than `peer_ip` are ignored, and so are MAVLink messages from another system ID (before, only `HEARTBEAT` and `TIMESYNC` checked it).
+
+### Removed
+
+- Bridge container image (`ghcr.io/husarion/rosbot-mavlink-bridge`), its Dockerfile/compose files and the `just bridge-*` recipes. Nothing consumed the image; the bridge ships with rosbot_ros (vcs pin) and through bloom.
+
+## [2.5.0] - 2026-11-24
+
+Also covers 2.3.0 (2026-10-26) and 2.4.0 (2026-11-09), which had no sections of their own.
+
 Fixes from the 2026-10 static firmware audit. HW-tested 2026-10-26 on ROSbot 3 and ROSbot XL rev 1.2 (driving A/B vs 2.2.1, fault paths via test builds, UDP filter, shutdown).
 
 ### Added
 
-- ROSbot XL LED strip: when no frame arrives for 1 s while the robot moves, the firmware shows an orange moving animation instead of the idle one.
 - `diagnostics` (diagnostic_msgs, 1 Hz, in the robot namespace): MCU health from release firmware (CPU idle, stack and heap headroom, reset and fault cause, clock source, IMU/range/I2C/motor/link counters, power state). Status names carry the robot namespace. New `ROSBOT_DIAGNOSTICS` message; needs the matching bridge.
 - ROSbot range sensors that stop answering are re-initialised (1 s to 16 s backoff) instead of staying dead until reboot.
 - Faster power board polling (ROSbot XL): with PB firmware >= v1.0.3 the battery state is requested at the HwMonitor rate (10 Hz) instead of 1 Hz, and the battery publisher no longer gates at 1 s (it publishes whatever the HwMonitor queue delivers, so a slower PB still gives 1 Hz). Older PB firmware is polled as before.
@@ -29,8 +61,6 @@ Fixes from the 2026-10 static firmware audit. HW-tested 2026-10-26 on ROSbot 3 a
 
 ### Changed
 
-- ROSbot XL is limited to 0.8 m/s in every direction by the firmware, also for raw `_motors/cmd` commands. Before, only the wheels were limited (23 rad/s, ~1.1 m/s forward).
-- After a command timeout or an MCU restart the wheels stay braked until a zero-velocity command arrives. Before, a command still being sent when the link came back started the robot by itself.
 - Release tags and the firmware version drop the `-jazzy` suffix (`v2.5.0`, not `v2.5.0-jazzy`): the binary does not depend on the ROS distro. The bridge is built and released for Jazzy and Lyrical. Needs a `rosbot_utils` whose firmware-version test accepts a plain `vX.Y.Z`.
 - Firmware is built with CMake on STM32Cube HAL, FreeRTOS and ETL instead of PlatformIO and the Arduino core. Release builds use `-O2`. Same MAVLink API; CPU idle went up (ROSbot 3 92.5 → 94.5 %, XL 91.8 → 95.0 %, checked over SWD).
 - One firmware build: the `debug` preset and the `rosbot_release` / `rosbot_xl_release` target names are gone (`just build rosbot`, `just build rosbot_xl`). The image keeps gdb symbols.
@@ -40,7 +70,6 @@ Fixes from the 2026-10 static firmware audit. HW-tested 2026-10-26 on ROSbot 3 a
 
 ### Fixed
 
-- Bridge: UDP datagrams from any host other than `peer_ip` are ignored, and so are MAVLink messages from another system ID (before, only `HEARTBEAT` and `TIMESYNC` checked it).
 - ROSbot `ranges`: a sensor with no reading (lost or timed out) is published as NaN instead of −inf, which REP-117 reserves for an object closer than the minimum range. Needs the matching bridge; firmware and bridge each stay compatible with the older other half.
 - ROSbot range sensors whose re-initialisation fails are retried with backoff instead of staying dead until reboot.
 - I2C faults (bus lock, NACK storm, stale DMA callback) are recovered without resetting the MCU; IMU reads wait up to 25 ms for BNO055 clock stretching.
@@ -63,10 +92,6 @@ Fixes from the 2026-10 static firmware audit. HW-tested 2026-10-26 on ROSbot 3 a
 - Debug-serial output from several tasks no longer interleaves (shared mutex; the link task never waits on it).
 - Bridge: after an MCU reboot the time offset is re-seeded instead of taking ~5 min to converge.
 - Status LED SOS is real Morse (three short, three long, three short) and shows at least two full cycles per fault; the old toggle list lost its phase and did not read as SOS.
-
-### Removed
-
-- Bridge container image (`ghcr.io/husarion/rosbot-mavlink-bridge`), its Dockerfile/compose files and the `just bridge-*` recipes. Nothing consumed the image; the bridge ships with rosbot_ros (vcs pin) and through bloom.
 
 ### Added
 - Motor driver nFAULT latch (ROSbot 3): brake and reset the controllers while asserted, SOS on the status LED.
