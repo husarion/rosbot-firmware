@@ -1266,7 +1266,8 @@ comes up.
   at **14550** (mavros default port layout). Bridge does the
   opposite — binds 14550, sends to 14555 on the MCU IP. The MCU drops
   datagrams from any IP other than `SBC_IP` (the LAN9303 bridges the external
-  RJ45 jack onto this subnet); this stops stray traffic, not a deliberate
+  RJ45 jack onto this subnet), and the bridge drops datagrams from any IP
+  other than `peer_ip`; this stops stray traffic, not a deliberate
   spoof — MAVLink 2 signing would be the real fix.
 
 ### State machine

@@ -74,7 +74,8 @@ See `config/rosbot.yaml` and `config/rosbot_xl.yaml` for variants. Key
 parameters:
 
 - `transport`: `udp` | `serial`
-- `peer_ip` / `peer_port` / `local_port` — UDP only (mavros default ports)
+- `peer_ip` / `peer_port` / `local_port` — UDP only (mavros default ports);
+  datagrams from other addresses are ignored
 - `serial_port` / `serial_baudrate` — serial only
 - `ros_namespace` — prefixed onto every advertised topic/service/node name
 - `enable_ranges`, `enable_led_strip` — variant gates

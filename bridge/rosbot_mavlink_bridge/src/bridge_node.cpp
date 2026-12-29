@@ -277,6 +277,7 @@ void BridgeNode::onBootText(std::uint8_t byte)
 
 void BridgeNode::onMavlinkMessage(const mavlink_message_t & msg)
 {
+  if (msg.sysid != mcu_sysid_) {return;}
   switch (msg.msgid) {
     case MAVLINK_MSG_ID_HEARTBEAT:
       onHeartbeat(msg);
@@ -330,7 +331,6 @@ void BridgeNode::onMavlinkMessage(const mavlink_message_t & msg)
 
 void BridgeNode::onHeartbeat(const mavlink_message_t & msg)
 {
-  if (msg.sysid != mcu_sysid_) {return;}
   last_peer_heartbeat_ns_.store(nowUnixNs());
   if (!peer_alive_.exchange(true)) {
     RCLCPP_INFO(this->get_logger(),
@@ -347,7 +347,6 @@ void BridgeNode::onHeartbeat(const mavlink_message_t & msg)
 
 void BridgeNode::onTimesync(const mavlink_message_t & msg)
 {
-  if (msg.sysid != mcu_sysid_) {return;}
   mavlink_timesync_t ts;
   mavlink_msg_timesync_decode(&msg, &ts);
   const std::int64_t bridge_unix_ns = nowUnixNs();
