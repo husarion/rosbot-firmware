@@ -115,6 +115,7 @@ void hwMonitorTask(void* p) {
 
     // Replies are picked up on later ticks; update() no longer waits for them.
     power_board.update();
+    g_motors.setPowerBoardLock(power_board.silent(time_boot_ms()));
     if (power_board.hasBatteryUpdate()) {
       data.timestamp_ns = rtos_timestamp_ns();
       data.data = power_board.getData();
@@ -255,7 +256,7 @@ void motorControlTask(void* p) {
         g_motors.isDriversEnabled() && !g_motors.hasFault() &&
         !g_motors.isWatchdogExpired() && !g_motors.awaitingZeroCommand() &&
         !g_motors.isLockedForPowerOff() && !g_motors.isLockedForBattery() &&
-        !g_motors.isLockedForSupply();
+        !g_motors.isLockedForSupply() && !g_motors.isLockedForPowerBoard();
     bool wheel_active = false;
     for (uint8_t i = 0; i < data.data.count; ++i) {
       wheel_active |=

@@ -321,6 +321,14 @@ while the MCU keeps running. The wheel drivers then restart by themselves, so
 `MotorControl` samples `VMOT_MEAS` (PC0) every cycle and `MotorSupplyMonitor`
 locks the wheels until the supply is back and a zero-velocity command arrives.
 
+From firmware v1.2.0 the Power Board turns `VS_SW_CH1` on only after the first
+request from this MCU, which goes out once the motor pins are set. It does not
+turn it off again when this MCU goes silent, because that would drop the arm.
+The other way round, a Power Board that answers every tick (v1.0.3+) and then
+goes silent for 1 s locks the wheels: it may be hung, and then the power button
+does not work either. The Power Board has no watchdog of its own, because its
+reset cuts the power of a moving robot.
+
 ---
 
 ## ROS interface

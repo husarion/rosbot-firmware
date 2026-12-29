@@ -27,19 +27,25 @@ class MotorSupplyMonitor {
   static constexpr float kBackVolts = 7.0f;
   // AnalogIn returns 0 for a conversion that did not finish.
   static constexpr uint8_t kLostSamples = 2;
+  // At boot the supply is off until the Power Board (v1.2.0+) gets the first
+  // request from this MCU: 2 s of 5 ms cycles before that counts as a loss.
+  static constexpr uint16_t kStartSamples = 400;
 
   // Call once per control cycle. Returns true while the supply is lost.
   bool update(float volts) {
     if (volts >= (lost_ ? kBackVolts : kLostVolts)) {
       low_samples_ = 0;
       lost_ = false;
-    } else if (!lost_ && ++low_samples_ >= kLostSamples) {
+      seen_ = true;
+    } else if (!lost_ &&
+               ++low_samples_ >= (seen_ ? kLostSamples : kStartSamples)) {
       lost_ = true;
     }
     return lost_;
   }
 
  private:
-  uint8_t low_samples_ = 0;
+  uint16_t low_samples_ = 0;
+  bool seen_ = false;
   bool lost_ = false;
 };

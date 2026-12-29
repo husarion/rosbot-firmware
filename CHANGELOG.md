@@ -15,6 +15,11 @@ parallel lineages until MAVLink merged into `jazzy` in 2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- ROSbot XL: when the Power Board (firmware v1.0.3 or newer) does not answer for 1 s, the wheels stay locked until it answers again and a zero-velocity command arrives. Before, the robot kept driving without battery data and with a dead power button.
+- ROSbot XL: works with Power Board firmware v1.2.0, which turns the motor supply on only after this firmware has started. A missing supply is reported 2 s after boot instead of at once.
+
 ## [2.7.0] - 2026-12-29
 
 More cases that brake or lock the ROSbot XL wheels. The bridge did not change since 2.6.0.

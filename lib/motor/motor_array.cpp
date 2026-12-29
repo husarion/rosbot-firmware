@@ -70,6 +70,10 @@ void MotorArray::setBatteryLock(bool locked) {
 
 void MotorArray::setSupplyLock(bool locked) { setLock(supply_locked_, locked); }
 
+void MotorArray::setPowerBoardLock(bool locked) {
+  setLock(power_board_locked_, locked);
+}
+
 void MotorArray::setLock(std::atomic<bool>& lock, bool locked) {
   if (locked == lock.load(std::memory_order_relaxed)) return;
   // Before the release, so a command still being sent cannot start the wheels.
@@ -139,7 +143,8 @@ void MotorArray::update() {
       motors_[i]->update(dt,
                          !driver_fault && !wheel_fault && !isInhibited() &&
                              !isLockedForPowerOff() && !isLockedForBattery() &&
-                             !isLockedForSupply() && !awaitingZeroCommand());
+                             !isLockedForSupply() && !isLockedForPowerBoard() &&
+                             !awaitingZeroCommand());
       const auto d = motors_[i]->getData();
       if (!wheel_fault) wheel_fault = updateWheelLatch(i, d, now_ms);
       data_.position[i] = d.position;

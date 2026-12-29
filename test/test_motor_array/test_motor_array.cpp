@@ -225,6 +225,7 @@ void test_a_zero_command_during_the_supply_loss_does_not_unlock() {
   Rig r;
   MotorSupplyMonitor supply;
   r.run(20, kZero);
+  supplyDip(r, supply, 12.0f, 100);
   supplyDip(r, supply, 0.0f, 100);
   r.run(20, kZero);
   supplyDip(r, supply, 12.0f, 1000);
@@ -235,6 +236,7 @@ void test_battery_sag_and_one_bad_sample_keep_driving() {
   Rig r;
   MotorSupplyMonitor supply;
   r.run(20, kZero);
+  supplyDip(r, supply, 12.0f, 100);
   supplyDip(r, supply, 6.5f, 1000);
   supplyDip(r, supply, 0.0f, 5);
   supplyDip(r, supply, 12.0f, 100);
@@ -243,11 +245,39 @@ void test_battery_sag_and_one_bad_sample_keep_driving() {
 
 void test_supply_hysteresis() {
   MotorSupplyMonitor supply;
+  TEST_ASSERT_FALSE(supply.update(12.0f));
   TEST_ASSERT_FALSE(supply.update(5.9f));
   TEST_ASSERT_TRUE(supply.update(5.9f));
   TEST_ASSERT_TRUE(supply.update(6.9f));
   TEST_ASSERT_FALSE(supply.update(7.1f));
   TEST_ASSERT_FALSE(supply.update(6.1f));
+}
+
+void test_supply_may_come_up_within_2_s_of_boot() {
+  MotorSupplyMonitor late;
+  for (int i = 0; i < 399; ++i) TEST_ASSERT_FALSE(late.update(0.0f));
+  TEST_ASSERT_FALSE(late.update(12.0f));
+  MotorSupplyMonitor never;
+  for (int i = 0; i < 399; ++i) TEST_ASSERT_FALSE(never.update(0.0f));
+  TEST_ASSERT_TRUE(never.update(0.0f));
+}
+
+void test_power_board_lock_needs_a_zero_command_after_release() {
+  Rig r;
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  r.array.setPowerBoardLock(true);
+  r.run(5, nullptr);
+  TEST_ASSERT_FALSE(r.moving());
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+  r.array.setPowerBoardLock(false);
+  r.run(1000, kDrive);
+  TEST_ASSERT_FALSE(r.moving());
+  r.run(20, kZero);
+  r.run(100, kDrive);
+  TEST_ASSERT_TRUE(r.moving());
 }
 
 int main() {
@@ -266,5 +296,7 @@ int main() {
   RUN_TEST(test_a_zero_command_during_the_supply_loss_does_not_unlock);
   RUN_TEST(test_battery_sag_and_one_bad_sample_keep_driving);
   RUN_TEST(test_supply_hysteresis);
+  RUN_TEST(test_supply_may_come_up_within_2_s_of_boot);
+  RUN_TEST(test_power_board_lock_needs_a_zero_command_after_release);
   return UNITY_END();
 }

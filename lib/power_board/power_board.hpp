@@ -90,6 +90,13 @@ class PowerBoard : public BatteryInterface {
     return last_frame_ms_ != 0 && now_ms - last_frame_ms_ < window_ms;
   }
 
+  // A PB that is polled every tick went silent: hung, or the cable is out.
+  // Older PBs are slow and lose replies, so silence tells nothing there.
+  static constexpr uint32_t kSilentMs = 1000;
+  bool silent(uint32_t now_ms) const {
+    return supportsFastPolling() && !answering(now_ms, kSilentMs);
+  }
+
  private:
   // ── Protocol constants ──────────────────────────────────────────
 
