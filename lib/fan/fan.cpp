@@ -207,7 +207,7 @@ void FanController::update(float temp) {
   if (temp <= off_at) {
     applyDuty(0);
     running_ = false;
-  } else if (temp >= config_->temp_high) {
+  } else if (temp >= config_->temp_high || !running_) {
     applyDuty(100);
     running_ = true;
   } else {

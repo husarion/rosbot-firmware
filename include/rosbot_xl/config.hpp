@@ -181,8 +181,8 @@ inline constexpr FanConfig rev1_2_fan_config{
     .pwm_frequency = 25000,
     .temp_low = 30,   // starts above 30 °C
     .temp_high = 55,  // 100% at or above 55 °C
-    // Must start the fan from standstill. One robot, 2026-12-30: 20 and 25 %
-    // did not, 30 % only sometimes, 40 % did 3 times out of 3.
+    // Enough to start the fan even without the full-speed period. One robot,
+    // 2026-12-30: 20 and 25 % did not, 30 % only sometimes, 40 % did 3 of 3.
     .duty_min = 40,
     .hysteresis = 3,  // stops at 27 °C; the reading varies by about 0.3 °C
 };

@@ -54,6 +54,8 @@ class FanController {
 
   // Keeps a pointer to config, so it must outlive the controller.
   void init(const FanConfig& config);
+  // Call once per second: a Proportional fan starts with one period at 100 %,
+  // because the lowest duty may not overcome the friction at standstill.
   void update(float temp);
   void setDuty(uint8_t duty);
   void stop();

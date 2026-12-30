@@ -90,7 +90,9 @@ void test_proportional_curve() {
   TEST_ASSERT_EQUAL_UINT8(0, fan.currentDuty());
   TEST_ASSERT_FALSE(fan.isRunning());
 
-  fan.update(30.1f);  // just above: duty_min
+  fan.update(30.1f);  // just above: one period at full speed, then duty_min
+  TEST_ASSERT_EQUAL_UINT8(100, fan.currentDuty());
+  fan.update(30.1f);
   TEST_ASSERT_EQUAL_UINT8(20, fan.currentDuty());
   TEST_ASSERT_TRUE(fan.isRunning());
 
@@ -116,7 +118,7 @@ void test_running_fan_stops_only_below_the_hysteresis() {
   TEST_ASSERT_EQUAL_UINT8(0, fan.currentDuty());
 
   fan.update(30.1f);
-  TEST_ASSERT_EQUAL_UINT8(20, fan.currentDuty());
+  TEST_ASSERT_EQUAL_UINT8(100, fan.currentDuty());
 
   fan.update(27.1f);  // keeps the lowest duty, not less
   TEST_ASSERT_EQUAL_UINT8(20, fan.currentDuty());
@@ -128,6 +130,11 @@ void test_running_fan_stops_only_below_the_hysteresis() {
 
   fan.update(29.9f);
   TEST_ASSERT_EQUAL_UINT8(0, fan.currentDuty());
+
+  fan.update(30.1f);  // every start gets the full-speed period
+  TEST_ASSERT_EQUAL_UINT8(100, fan.currentDuty());
+  fan.update(30.1f);
+  TEST_ASSERT_EQUAL_UINT8(20, fan.currentDuty());
 }
 
 void test_unreadable_temperature_runs_the_fan_flat_out() {
@@ -213,6 +220,7 @@ void test_requested_frequency_keeps_the_temperature_curve() {
   const FanConfig cfg = pwmConfig(FanMode::Proportional);
   FanController fan;
   fan.init(cfg);
+  fan.update(42.5f);  // the full-speed period of the start
   fan.requestPwm(40000);
   fan.update(42.5f);
   TEST_ASSERT_EQUAL_UINT32(168000000 / 40000 - 1, TIM8->ARR);
