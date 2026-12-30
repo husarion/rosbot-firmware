@@ -85,8 +85,8 @@ check. The same hashes are logged when the link comes up.
 ROSbot XL only. Parameters of `rosbot_mcu` that change what may cause an
 emission peak, without a new firmware, to find its source in an EMC chamber.
 They are for tests: the results in [docs/safety.md](docs/safety.md) hold for
-the defaults only, and no value other than the default has been tested on a
-robot yet.
+the defaults only, and other values have been tried on a robot only with the
+wheels at rest.
 
 | Parameter (int) | Values, 0 = default | Default | While driving |
 | --- | --- | --- | --- |
