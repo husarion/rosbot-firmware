@@ -13,11 +13,17 @@ until 2.2.0, MAVLink-only since — and `-jazzy-mavlink` for the former
 MAVLink preview track); `v0.1.0-jazzy-mavlink` and `v1.1.0-jazzy` were
 parallel lineages until MAVLink merged into `jazzy` in 2.0.0.
 
-## [Unreleased]
+## [2.9.0] - 2026-12-30
+
+The ROSbot XL firmware limits how fast the robot turns. The bridge has new parameters for EMC tests.
 
 ### Added
 
 - ROSbot XL: parameters `emc.led_spi_hz`, `emc.motor_pwm_hz`, `emc.fan_pwm_hz` and `emc.edge_speed` on `rosbot_mcu` change the LED clock, motor and fan PWM and pin edges at runtime, for finding the source of a peak in an EMC chamber. Defaults are unchanged. Needs the bridge and the firmware of this release.
+
+### Changed
+
+- ROSbot XL turns at no more than 4 rad/s, also for raw `_motors/cmd` commands (about 5.3 rad/s with fixed wheels). Before, only the wheels were limited, which allowed about 5 rad/s on mecanum wheels. The `rosbot_ros` default of 3.14 rad/s is not affected.
 
 ### Fixed
 
