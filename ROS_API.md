@@ -85,8 +85,10 @@ check. The same hashes are logged when the link comes up.
 ROSbot XL only. Parameters of `rosbot_mcu` that change what may cause an
 emission peak, without a new firmware, to find its source in an EMC chamber.
 They are for tests: the results in [docs/safety.md](docs/safety.md) hold for
-the defaults only, and other values have been tried on a robot only with the
-wheels at rest.
+the defaults only. Other values were tried on a robot without load, wheels in
+the air. The motor current reading, and with it `effort` in `_motors/feedback`,
+depends on the PWM frequency: at the same speed about 0.04 A less at 10 kHz and
+0.08 A more at 40 kHz than at 20 kHz.
 
 | Parameter (int) | Values, 0 = default | Default | While driving |
 | --- | --- | --- | --- |
