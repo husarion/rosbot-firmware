@@ -71,6 +71,7 @@ are since the MCU booted; "recent" means the counter grew within the last
 | `Motors` | motor fault active: driver fault, or the wheel monitor stopped the wheels (stall or lost encoder, reversed encoder, impossible speed, overcurrent on ROSbot XL rev 1.2) until a zero-velocity command | recent motor faults | fault events |
 | `Link` | — | MCU recently dropped telemetry (TX queue full) or got corrupted frames | dropped frames both ways, connections |
 | `Power` | battery critical, power board not answering (XL) | battery low | power board answering, Ethernet link (XL) |
+| `EMC` (ROSbot XL) | — | an [EMC test setting](#emc-test-settings) is active; absent otherwise | value set and value in use |
 | `Firmware` | the MCU image is not the release the driver ships, or the power board image is not a listed release | — | MCU and power board image SHA-256 |
 
 The `Firmware` status appears once the MCU reported its image (firmware
@@ -78,6 +79,49 @@ v2.6.0+). The bridge takes the expected MCU hash from its
 `expected_firmware_sha256` parameter (set by `rosbot_bringup`) and the power
 board releases from `official_power_board_sha256`; an empty value skips that
 check. The same hashes are logged when the link comes up.
+
+## EMC test settings
+
+ROSbot XL only. Parameters of `rosbot_mcu` that change what may cause an
+emission peak, without a new firmware, to find its source in an EMC chamber.
+They are for tests: the results in [docs/safety.md](docs/safety.md) hold for
+the defaults only, and no value other than the default has been tested on a
+robot yet.
+
+| Parameter (int) | Values, 0 = default | Default | While driving |
+| --- | --- | --- | --- |
+| `emc.led_spi_hz` | 328125 to 5250000, rounded down to 42 MHz / 2^n; -1 = strip black, clock stopped | 2625000 | allowed |
+| `emc.motor_pwm_hz` | 10000 to 40000 | 20000 | refused |
+| `emc.fan_pwm_hz` | 20000 to 40000; -1 = full speed without PWM | 25000 | allowed |
+| `emc.edge_speed` | edges of the LED and motor PWM pins of the MCU: 1 medium, 2 high, 3 very high | 3 | refused |
+
+```bash
+ros2 param set /rosbot_mcu emc.motor_pwm_hz 30000
+```
+
+The call succeeds only once the MCU runs the value. Otherwise the reason is
+`wheels are moving`, `out of range`, `not supported by this board` (the fan of
+board rev 1.1 has no PWM) or `no answer from the MCU (firmware too old?)`. One
+`emc.*` parameter can change per call. The bridge logs the value in use, and
+while a setting differs from the default, `diagnostics` has a WARN status
+`EMC` that lists it.
+
+Nothing is stored on the robot. An MCU reboot keeps the settings, because the
+bridge sends them again (once the wheels rest); a bridge restart returns to the
+defaults.
+
+| Step | If the peak changes, the source is |
+| --- | --- |
+| 1. Stop the robot (a braked motor does not switch) | motor drive |
+| 2. `emc.led_spi_hz -1` | LED strip: data line or the LEDs' own PWM |
+| 3. `emc.led_spi_hz 0`, black frames on `led_strip` | tells the two cases of step 2 apart |
+| 4. `emc.fan_pwm_hz -1` | fan |
+| 5. Lower frequency or slower edges of the source found | shows whether software is enough |
+
+LED clocks differ by factors of 2 and share harmonics, so a peak shrinks
+rather than moves. Above 30 MHz the motor PWM harmonics lie closer together
+than the receiver bandwidth (120 kHz), so the frequency changes the level at
+best.
 
 ## Battery
 

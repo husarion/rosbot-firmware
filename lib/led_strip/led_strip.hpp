@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 
@@ -59,6 +60,16 @@ class LedStrip {
   bool init(const LedStripConfig& config, Transport* transport);
   void show();
 
+  /// Clock for the next frames, from any task: 0 = configured, kClockOff =
+  /// one black frame, then no bus traffic at all.
+  static constexpr int32_t kClockOff = -1;
+  void requestClock(int32_t hz) {
+    clock_request_.store(hz, std::memory_order_relaxed);
+  }
+  /// Applies a requested clock now instead of with the next show(). Only from
+  /// the task that calls show().
+  void applyClockRequest();
+
   // ═══ Whole-strip operations ═══════════════════════════════
 
   void setColor(uint8_t r, uint8_t g, uint8_t b);
@@ -75,6 +86,7 @@ class LedStrip {
   uint8_t size() const { return num_leds; }
 
  private:
+  void sendFrame();
   void sendStartFrame();
   void sendStopFrame();
   bool validIndex(uint8_t idx) const { return idx < num_leds; }
@@ -82,6 +94,8 @@ class LedStrip {
   uint8_t brightnessFromColor(uint8_t r, uint8_t g, uint8_t b) const;
 
   Transport* transport_ = nullptr;
+  std::atomic<int32_t> clock_request_{0};
+  int32_t clock_ = 0;
   uint8_t num_leds = 0;
 
   uint8_t r_[MAX_NUM_LEDS] = {};

@@ -15,10 +15,12 @@
 #include <cmath>
 #include <cstring>
 
+#include "commands/emc_command.hpp"
 #include "commands/firmware_check_command.hpp"
 #include "commands/imu_calibration_command.hpp"
 #include "commands/mcu_id_command.hpp"
 #include "commands/power_board_info_command.hpp"
+#include "emc_settings.hpp"
 #include "ethernet.hpp"
 #include "firmware_id.hpp"
 #include "mavlink_node.hpp"
@@ -30,6 +32,7 @@
 #include "publishers/imu_publisher.hpp"
 #include "publishers/joint_state_publisher.hpp"
 #include "rosbot_xl/config.hpp"
+#include "spi_math.hpp"
 #include "subscribers/led_strip_subscriber.hpp"
 #include "subscribers/led_subscriber.hpp"
 #include "subscribers/wheel_cmd_subscriber.hpp"
@@ -63,6 +66,7 @@ static MavlinkButtonsPublisher buttons_pub({.pins = buttons_pins,
                                             .period_ms = 50});
 
 extern PowerBoard power_board;
+extern FanController g_fan;
 
 static uint16_t sat16(uint32_t v) {
   return v > UINT16_MAX ? UINT16_MAX : static_cast<uint16_t>(v);
@@ -132,11 +136,66 @@ static FirmwareCheckCommand firmware_check_cmd([] {
   firmware_id::update();
 });
 
+static void setEdgeSpeed(platform::Speed speed) {
+  for (const Pin& pin : {spi_config.sck, spi_config.mosi,
+                         motor_fl_config.pwm.pin, motor_fr_config.pwm.pin,
+                         motor_rl_config.pwm.pin, motor_rr_config.pwm.pin}) {
+    pin.setSpeed(speed);
+  }
+}
+
+static emc::Reply applyEmcSetting(emc::Id id, int32_t value) {
+  static int32_t motor_pwm_hz = MOTOR_PWM_FREQ;
+  static int32_t edge_speed = static_cast<int32_t>(platform::Speed::kVeryHigh);
+  const bool is_default = value == emc::kDefault;
+
+  switch (id) {
+    case emc::Id::kLedSpiHz:
+      g_led_strip.requestClock(value);
+      if (value == emc::kOff) return {emc::Result::kAccepted, emc::kOff};
+      return {
+          emc::Result::kAccepted,
+          static_cast<int32_t>(platform::spiClockHz(
+              HAL_RCC_GetPCLK1Freq(), is_default ? spi_config.max_hz : value))};
+
+    case emc::Id::kMotorPwmHz: {
+      const int32_t hz = is_default ? MOTOR_PWM_FREQ : value;
+      if (hz != motor_pwm_hz) {
+        if (!g_motors.setPwmFrequency(hz)) {
+          return {emc::Result::kBusy, motor_pwm_hz};
+        }
+        motor_pwm_hz = hz;
+      }
+      return {emc::Result::kAccepted, motor_pwm_hz};
+    }
+
+    case emc::Id::kFanPwmHz:
+      if (!g_fan.hasPwm()) return {emc::Result::kUnsupported};
+      g_fan.requestPwm(value);
+      return {emc::Result::kAccepted,
+              is_default ? static_cast<int32_t>(rev1_2_fan_config.pwm_frequency)
+                         : value};
+
+    case emc::Id::kEdgeSpeed: {
+      const int32_t speed =
+          is_default ? static_cast<int32_t>(platform::Speed::kVeryHigh) : value;
+      if (speed != edge_speed) {
+        if (!g_motors.isAtRest()) return {emc::Result::kBusy, edge_speed};
+        setEdgeSpeed(static_cast<platform::Speed>(speed));
+        edge_speed = speed;
+      }
+      return {emc::Result::kAccepted, edge_speed};
+    }
+  }
+  return {emc::Result::kUnsupported};
+}
+static EmcCommand emc_cmd(applyEmcSetting);
+
 static MavlinkSubscriberInterface* s_subscribers[] = {
     &wheel_cmd_sub,       &leds_sub,
     &led_strip_sub,       &mcu_id_cmd,
     &imu_calibration_cmd, &power_board_info_cmd,
-    &firmware_check_cmd};
+    &firmware_check_cmd,  &emc_cmd};
 
 static MavlinkNodeConfig mavlink_cfg = {
     .sysid = 1,

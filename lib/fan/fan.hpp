@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include "pin.hpp"
 #include "stm32f4xx_hal.h"
 
@@ -54,10 +56,27 @@ class FanController {
   void setDuty(uint8_t duty);
   void stop();
 
+  // EMC test setting, from any task, applied by the next update():
+  // 0 = configured frequency, kConstantOn = 100 % without PWM. The
+  // temperature curve keeps the duty otherwise.
+  static constexpr int32_t kConstantOn = -1;
+  void requestPwm(int32_t hz) {
+    pwm_request_.store(hz, std::memory_order_relaxed);
+  }
+  bool hasPwm() const {
+    return initialized_ && config_->mode != FanMode::AlwaysOn;
+  }
+
   uint8_t currentDuty() const { return current_duty_; }
   bool isRunning() const { return running_; }
 
  private:
+  struct TimeBase {
+    uint32_t psc;
+    uint32_t arr;
+  };
+  TimeBase timeBaseFor(uint32_t frequency_hz) const;
+  void applyPwmRequest();
   void configureTimeBase();
   void configureGpio();
   void configureChannel();
@@ -73,6 +92,8 @@ class FanController {
 
   const FanConfig* config_ = nullptr;
   TIM_HandleTypeDef htim_{};
+  std::atomic<int32_t> pwm_request_{0};
+  int32_t pwm_ = 0;
   uint8_t current_duty_ = 0;
   bool running_ = false;
   bool initialized_ = false;

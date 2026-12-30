@@ -130,6 +130,11 @@ class MotorArray {
   // ── bulk operations (mutex-protected) ─────────────────────
   void setVelocities(const float* velocities);
 
+  /// EMC test setting. Refused (false) unless every wheel rests: no target
+  /// and no measured motion.
+  bool setPwmFrequency(uint32_t hz);
+  bool isAtRest() const;
+
   // ── data access ──────────────────────────────────────────
   MotorsData getData() const { return data_; }
   uint8_t count() const { return static_cast<uint8_t>(motors_.size()); }

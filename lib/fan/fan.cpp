@@ -47,18 +47,25 @@ void FanController::init(const FanConfig& config) {
   initialized_ = true;
 }
 
-void FanController::configureTimeBase() {
+FanController::TimeBase FanController::timeBaseFor(
+    uint32_t frequency_hz) const {
   const uint32_t tim_clk = platform::timerClockHz(config_->timer_instance);
 
   // Find smallest PSC so that ARR fits in 16 bits (0xFFFF).
   // f_pwm = tim_clk / (PSC+1) / (ARR+1)
   uint32_t psc = 0;
-  uint32_t arr = (tim_clk / config_->pwm_frequency) - 1;
+  uint32_t arr = (tim_clk / frequency_hz) - 1;
 
   while (arr > 0xFFFF && psc < 0xFFFF) {
     ++psc;
-    arr = tim_clk / ((psc + 1) * config_->pwm_frequency) - 1;
+    arr = tim_clk / ((psc + 1) * frequency_hz) - 1;
   }
+
+  return {psc, arr};
+}
+
+void FanController::configureTimeBase() {
+  const auto [psc, arr] = timeBaseFor(config_->pwm_frequency);
 
   htim_.Instance = config_->timer_instance;
   htim_.Init.Prescaler = psc;
@@ -153,8 +160,30 @@ void FanController::setDuty(uint8_t duty) {
 //  Temperature-driven control
 // ═══════════════════════════════════════════════════════════════════════
 
+void FanController::applyPwmRequest() {
+  const int32_t request = pwm_request_.load(std::memory_order_relaxed);
+  if (request == pwm_) return;
+  pwm_ = request;
+  if (pwm_ == kConstantOn) return;
+  const auto [psc, arr] = timeBaseFor(pwm_ == 0 ? config_->pwm_frequency
+                                                : static_cast<uint32_t>(pwm_));
+  htim_.Instance->PSC = psc;
+  htim_.Instance->ARR = arr;
+  applyDuty(current_duty_);
+}
+
 void FanController::update(float temp) {
   if (!initialized_ || config_->mode == FanMode::AlwaysOn) return;
+
+  applyPwmRequest();
+  if (pwm_ == kConstantOn) {
+    current_duty_ = 100;
+    running_ = true;
+    // One tick above ARR: at ARR the output still drops for a tick per period.
+    __HAL_TIM_SET_COMPARE(&htim_, toHalChannel(config_->timer_channel),
+                          __HAL_TIM_GET_AUTORELOAD(&htim_) + 1);
+    return;
+  }
 
   if (!std::isfinite(temp)) {
     applyDuty(100);

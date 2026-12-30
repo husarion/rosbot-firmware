@@ -20,11 +20,16 @@
 /// LED strip over a hardware SPI master.
 class SpiTransport : public Transport {
  public:
-  explicit SpiTransport(const platform::SpiConfig& cfg) : spi_(cfg) {}
+  explicit SpiTransport(const platform::SpiConfig& cfg)
+      : spi_(cfg), default_hz_(cfg.max_hz) {}
 
   bool init() override { return spi_.init(); }
   void transfer(uint8_t value) override { spi_.transfer(value); }
+  void setMaxHz(uint32_t max_hz) override {
+    spi_.setMaxHz(max_hz == 0 ? default_hz_ : max_hz);
+  }
 
  private:
   platform::Spi spi_;
+  uint32_t default_hz_;
 };

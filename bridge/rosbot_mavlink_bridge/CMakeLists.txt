@@ -12,6 +12,7 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
@@ -31,6 +32,7 @@ endif()
 add_library(${PROJECT_NAME} SHARED
   src/bridge_node.cpp
   src/diagnostics_mapper.cpp
+  src/emc_settings.cpp
   src/firmware_id_check.cpp
   src/transport/udp_transport.cpp
   src/transport/serial_transport.cpp
@@ -46,7 +48,7 @@ target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC
   ${MAVLINK_DIALECT_DIR}
 )
 target_link_libraries(${PROJECT_NAME}
-  diagnostic_msgs::diagnostic_msgs rclcpp::rclcpp sensor_msgs::sensor_msgs
+  diagnostic_msgs::diagnostic_msgs rcl_interfaces::rcl_interfaces rclcpp::rclcpp sensor_msgs::sensor_msgs
   std_msgs::std_msgs std_srvs::std_srvs
 )
 
@@ -92,6 +94,8 @@ if(BUILD_TESTING)
     src/firmware_id_check.cpp)
   target_include_directories(test_firmware_id_check PRIVATE include)
   target_link_libraries(test_firmware_id_check diagnostic_msgs::diagnostic_msgs)
+  ament_add_gtest(test_emc_settings test/test_emc_settings.cpp)
+  target_link_libraries(test_emc_settings ${PROJECT_NAME})
 endif()
 
 ament_package()

@@ -52,9 +52,11 @@ set(TEST_INCLUDES
   ${REPO_ROOT}/lib/battery
   ${REPO_ROOT}/lib/boot_option
   ${REPO_ROOT}/lib/diagnostics
+  ${REPO_ROOT}/lib/emc
   ${REPO_ROOT}/lib/encoder
   ${REPO_ROOT}/lib/fan
   ${REPO_ROOT}/lib/indicator
+  ${REPO_ROOT}/lib/led_strip
   ${REPO_ROOT}/lib/motor
   ${REPO_ROOT}/lib/pid
   ${REPO_ROOT}/lib/platform
