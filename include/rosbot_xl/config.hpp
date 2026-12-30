@@ -179,7 +179,9 @@ inline constexpr FanConfig rev1_2_fan_config{
     .pwm_frequency = 25000,  // 25 kHz — standard PC fan
     .temp_low = 30,          // off at or below 30 °C
     .temp_high = 55,         // 100% at or above 55 °C
-    .duty_min = 20,          // lowest duty that still spins the fan
+    // Must start the fan from standstill. One robot, 2026-12-30: 20 and 25 %
+    // did not, 30 % only sometimes, 40 % did 3 times out of 3.
+    .duty_min = 40,
 };
 
 inline constexpr FanConfig rev1_1_fan_config{.pin = FAN_PP_PIN,

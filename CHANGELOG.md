@@ -19,6 +19,10 @@ parallel lineages until MAVLink merged into `jazzy` in 2.0.0.
 
 - ROSbot XL: parameters `emc.led_spi_hz`, `emc.motor_pwm_hz`, `emc.fan_pwm_hz` and `emc.edge_speed` on `rosbot_mcu` change the LED clock, motor and fan PWM and pin edges at runtime, for finding the source of a peak in an EMC chamber. Defaults are unchanged. Needs the bridge and the firmware of this release.
 
+### Fixed
+
+- ROSbot XL: the fan starts as soon as the board is above 30 °C. Its lowest duty was 20 %, too little to start it from standstill, so it stood still until about 33 °C; it is 40 % now.
+
 ## [2.8.0] - 2026-12-29
 
 The ROSbot XL wheels lock when the Power Board stops answering. The bridge did not change since 2.6.0.
