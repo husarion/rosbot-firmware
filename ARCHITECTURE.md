@@ -595,10 +595,19 @@ per-wheel limit cannot do this: 16.3 rad/s per wheel gives 0.8 m/s forward
 but only 0.57 m/s on a mecanum diagonal, and clamping single wheels bends the
 path. The per-wheel `MAX_VELOCITY` is applied by the same scaling.
 
+Rotation is held to `max_yaw_rate` (4 rad/s) the same way. The corners, 0.23 m
+from the centre, then move at up to 0.93 m/s when turning in place on mecanum wheels. Driving
+and turning at once share the 23 rad/s per wheel: at 0.8 m/s about 1.5 rad/s
+is left for turning (2 rad/s with fixed wheels). There is no separate limit
+for the corner speed; it can reach about 1.1 m/s (1.4 m/s with fixed wheels).
+
 The MCU does not know which wheels are fitted. Fixed wheels fit the same
 formula, but their radius is 0.048 m, not 0.049 m, so the robot is held at
-0.78 m/s with them. ROSbot 3 leaves the limit off (`max_speed` 0). It limits
-the targets, not the measured speed; the PID holds the wheels to them.
+0.78 m/s with them. They also turn faster for the same wheel speeds
+(`rosbot_ros` uses an effective half base of 0.161 m, not 0.216 m), so the
+rotation limit is about 5.3 rad/s with them. ROSbot 3 leaves the limit off
+(`max_speed` 0). It limits the targets, not the measured speed; the PID
+holds the wheels to them.
 
 ### Wheel monitor
 
