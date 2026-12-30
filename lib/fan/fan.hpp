@@ -38,6 +38,8 @@ struct FanConfig {
   int8_t temp_low = 35;            // °C — fan off at or below
   int8_t temp_high = 50;           // °C — fan 100% at or above
   uint8_t duty_min = 0;            // % — Proportional duty just above temp_low
+  uint8_t hysteresis = 0;  // °C — Proportional: a running fan stops this far
+                           // below temp_low
 };
 
 // ─── Class ───────────────────────────────────────────────────────────

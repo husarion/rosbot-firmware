@@ -176,12 +176,15 @@ inline constexpr FanConfig rev1_2_fan_config{
     .gpio_af = GPIO_AF3_TIM8,
     .complementary = true,
     .mode = FanMode::Proportional,
-    .pwm_frequency = 25000,  // 25 kHz — standard PC fan
-    .temp_low = 30,          // off at or below 30 °C
-    .temp_high = 55,         // 100% at or above 55 °C
+    // Chops the supply of a 2-wire fan. The usual 30-100 Hz starts it at a
+    // slightly lower duty but hums, like 1 kHz (tried 2026-12-30).
+    .pwm_frequency = 25000,
+    .temp_low = 30,   // starts above 30 °C
+    .temp_high = 55,  // 100% at or above 55 °C
     // Must start the fan from standstill. One robot, 2026-12-30: 20 and 25 %
     // did not, 30 % only sometimes, 40 % did 3 times out of 3.
     .duty_min = 40,
+    .hysteresis = 3,  // stops at 27 °C; the reading varies by about 0.3 °C
 };
 
 inline constexpr FanConfig rev1_1_fan_config{.pin = FAN_PP_PIN,

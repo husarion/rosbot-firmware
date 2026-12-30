@@ -22,6 +22,7 @@ parallel lineages until MAVLink merged into `jazzy` in 2.0.0.
 ### Fixed
 
 - ROSbot XL: the fan starts as soon as the board is above 30 °C. Its lowest duty was 20 %, too little to start it from standstill, so it stood still until about 33 °C; it is 40 % now.
+- ROSbot XL: a running fan stops at 27 °C instead of 30 °C, so it does not switch on and off around 30 °C.
 
 ## [2.8.0] - 2026-12-29
 
