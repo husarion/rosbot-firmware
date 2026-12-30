@@ -242,10 +242,15 @@ inline constexpr float MIN_VELOCITY = 0.0f;
 // Highest speed the machinery risk assessment allows, in any direction. The
 // SBC cannot raise it. The radius is the measured one of the mecanum wheels
 // (rosbot_ros controllers.yaml); the fixed wheels are 0.048 m.
+// The firmware cannot tell which wheels are fitted. half_base is the measured
+// one of the mecanum wheels; fixed wheels turn faster for the same wheel
+// speeds, so 4 rad/s here is about 5.3 rad/s with them.
 inline constexpr BodySpeedLimitConfig body_speed_limit_config = {
     .wheel_radius = 0.049f,
     .max_speed = 0.8f,
     .max_wheel_velocity = MAX_VELOCITY,
+    .half_base = 0.216f,
+    .max_yaw_rate = 4.0f,
 };
 
 // Table 2:

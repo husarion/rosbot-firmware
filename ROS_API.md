@@ -37,7 +37,7 @@ wire side.
 | ✅  | ❌    | **`ranges`**           | Range sensor data, one message per sensor (`frame_id`). NaN = no reading (sensor lost or timed out), −inf / +inf = below / above the measurable range (REP-117). <br /> _[sensor_msgs/Range]_ |
 | ✅  | ✅    | **`_imu/data`**        | Raw IMU data. <br /> _[sensor_msgs/Imu]_                    |
 | ✅  | ✅    | **`_imu/calibration`** | BNO055 calibration status, 5 Hz — see below. <br /> _[std_msgs/UInt8MultiArray]_ |
-| ✅  | ✅    | **`_motors/cmd`**      | Wheel speed commands. After an MCU start or 300 ms without a command the wheels stay braked until a command with all speeds 0. ROSbot XL scales the four speeds down together so that the robot stays within 0.8 m/s in every direction. <br /> _[std_msgs/Float32MultiArray]_ |
+| ✅  | ✅    | **`_motors/cmd`**      | Wheel speed commands. After an MCU start or 300 ms without a command the wheels stay braked until a command with all speeds 0. ROSbot XL scales the four speeds down together so that the robot stays within 0.8 m/s in every direction and turns at no more than 4 rad/s (about 5.3 rad/s with fixed wheels). <br /> _[std_msgs/Float32MultiArray]_ |
 | ✅  | ✅    | **`_motors/feedback`** | Wheel feedback. <br /> _[sensor_msgs/JointState]_           |
 
 ## Services
