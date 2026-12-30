@@ -39,6 +39,9 @@ class MotorInterface {
   virtual void brake() = 0;
   virtual void setNeutral() = 0;
 
+  // Keeps the applied duty. Not from the middle of update().
+  virtual void setPwmFrequency(uint32_t hz) = 0;
+
   virtual MotorData getData() const { return data_; }
 
   virtual const char* name() const = 0;

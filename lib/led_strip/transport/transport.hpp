@@ -26,4 +26,7 @@ class Transport {
 
   /// Send a single byte over the transport.
   virtual void transfer(uint8_t value) = 0;
+
+  /// Highest clock to use from the next byte on, 0 = the configured one.
+  virtual void setMaxHz(uint32_t max_hz) = 0;
 };

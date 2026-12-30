@@ -18,6 +18,7 @@
 
 #include "clock.hpp"
 #include "freertos.hpp"
+#include "motion_detector.hpp"
 #include "time_base.hpp"
 
 MotorArray::MotorArray(etl::span<MotorInterface* const> motors,
@@ -111,6 +112,28 @@ void MotorArray::setVelocities(const float* velocities) {
     feedWatchdog();
     xSemaphoreGive(mutex_);
   }
+}
+
+bool MotorArray::setPwmFrequency(uint32_t hz) {
+  // The mutex keeps update() from computing a duty with half-changed timers.
+  if (xSemaphoreTake(mutex_, pdMS_TO_TICKS(10)) != pdTRUE) return false;
+  const bool at_rest = isAtRest();
+  if (at_rest) {
+    for (auto* motor : motors_) motor->setPwmFrequency(hz);
+  }
+  xSemaphoreGive(mutex_);
+  return at_rest;
+}
+
+bool MotorArray::isAtRest() const {
+  for (const auto* motor : motors_) {
+    const auto d = motor->getData();
+    if (MotionDetector::wheelActive(d.target_velocity, d.velocity,
+                                    /*may_drive=*/true)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // ─── update (PID loop — called from control task) ────────────────

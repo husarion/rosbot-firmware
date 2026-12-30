@@ -79,6 +79,7 @@ parameters:
 - `serial_port` / `serial_baudrate` — serial only
 - `ros_namespace` — prefixed onto every advertised topic/service/node name
 - `enable_ranges`, `enable_led_strip` — variant gates
+- `emc.*` (rosbot_xl only) — EMC test settings, see "EMC test settings" in the firmware ROS_API.md
 - `publish_link_state` — if true, advertise an extra `mcu_link_state`
   `std_msgs/UInt8` topic for diagnostics (off by default for API parity)
 - `timesync_alpha` — EWMA factor for the MCU-boot → wall-clock offset (see "Time synchronization" in the firmware ARCHITECTURE.md)

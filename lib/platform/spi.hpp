@@ -38,8 +38,12 @@ class Spi {
   bool init();
   void transfer(uint8_t value);
 
+  // Only between transfers, which leave the bus idle.
+  void setMaxHz(uint32_t max_hz);
+
  private:
   SpiConfig cfg_;
+  uint32_t pclk_hz_ = 0;
 };
 
 }  // namespace platform

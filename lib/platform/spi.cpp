@@ -20,22 +20,21 @@ namespace platform {
 
 bool Spi::init() {
   SPI_TypeDef* spi = cfg_.instance;
-  uint32_t pclk = 0;
   if (spi == SPI1) {
     __HAL_RCC_SPI1_CLK_ENABLE();
     __HAL_RCC_SPI1_FORCE_RESET();
     __HAL_RCC_SPI1_RELEASE_RESET();
-    pclk = HAL_RCC_GetPCLK2Freq();
+    pclk_hz_ = HAL_RCC_GetPCLK2Freq();
   } else if (spi == SPI2) {
     __HAL_RCC_SPI2_CLK_ENABLE();
     __HAL_RCC_SPI2_FORCE_RESET();
     __HAL_RCC_SPI2_RELEASE_RESET();
-    pclk = HAL_RCC_GetPCLK1Freq();
+    pclk_hz_ = HAL_RCC_GetPCLK1Freq();
   } else if (spi == SPI3) {
     __HAL_RCC_SPI3_CLK_ENABLE();
     __HAL_RCC_SPI3_FORCE_RESET();
     __HAL_RCC_SPI3_RELEASE_RESET();
-    pclk = HAL_RCC_GetPCLK1Freq();
+    pclk_hz_ = HAL_RCC_GetPCLK1Freq();
   } else {
     return false;
   }
@@ -48,13 +47,20 @@ bool Spi::init() {
   cfg_.sck.setAsAlternate(cfg_.af, cpol ? Pull::kUp : Pull::kDown);
 
   spi->CR1 = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI |
-             (static_cast<uint32_t>(spiBaudRateBits(pclk, cfg_.max_hz))
+             (static_cast<uint32_t>(spiBaudRateBits(pclk_hz_, cfg_.max_hz))
               << SPI_CR1_BR_Pos) |
              (cpol ? SPI_CR1_CPOL : 0U) |
              ((cfg_.mode & 0b01) ? SPI_CR1_CPHA : 0U);
   spi->CR2 = 0;
   spi->CR1 |= SPI_CR1_SPE;
   return true;
+}
+
+void Spi::setMaxHz(uint32_t max_hz) {
+  SPI_TypeDef* spi = cfg_.instance;
+  spi->CR1 = (spi->CR1 & ~SPI_CR1_BR) |
+             (static_cast<uint32_t>(spiBaudRateBits(pclk_hz_, max_hz))
+              << SPI_CR1_BR_Pos);
 }
 
 void Spi::transfer(uint8_t value) {
