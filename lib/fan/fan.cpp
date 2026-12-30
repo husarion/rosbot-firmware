@@ -203,15 +203,16 @@ void FanController::update(float temp) {
   }
 
   // Proportional
-  if (temp <= config_->temp_low) {
+  const int off_at = config_->temp_low - (running_ ? config_->hysteresis : 0);
+  if (temp <= off_at) {
     applyDuty(0);
     running_ = false;
-  } else if (temp >= config_->temp_high) {
+  } else if (temp >= config_->temp_high || !running_) {
     applyDuty(100);
     running_ = true;
   } else {
     const auto range = config_->temp_high - config_->temp_low;
-    const auto normalized = (temp - config_->temp_low) / range;
+    const auto normalized = std::fmax(temp - config_->temp_low, 0.0f) / range;
     applyDuty(static_cast<uint8_t>(
         (normalized * (100u - config_->duty_min) + config_->duty_min)));
     running_ = true;

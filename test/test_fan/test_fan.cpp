@@ -90,7 +90,9 @@ void test_proportional_curve() {
   TEST_ASSERT_EQUAL_UINT8(0, fan.currentDuty());
   TEST_ASSERT_FALSE(fan.isRunning());
 
-  fan.update(30.1f);  // just above: duty_min
+  fan.update(30.1f);  // just above: one period at full speed, then duty_min
+  TEST_ASSERT_EQUAL_UINT8(100, fan.currentDuty());
+  fan.update(30.1f);
   TEST_ASSERT_EQUAL_UINT8(20, fan.currentDuty());
   TEST_ASSERT_TRUE(fan.isRunning());
 
@@ -104,6 +106,35 @@ void test_proportional_curve() {
 
   fan.update(90.0f);
   TEST_ASSERT_EQUAL_UINT8(100, fan.currentDuty());
+}
+
+void test_running_fan_stops_only_below_the_hysteresis() {
+  FanConfig cfg = pwmConfig(FanMode::Proportional);
+  cfg.hysteresis = 3;
+  FanController fan;
+  fan.init(cfg);
+
+  fan.update(29.0f);  // not running yet: starts only above temp_low
+  TEST_ASSERT_EQUAL_UINT8(0, fan.currentDuty());
+
+  fan.update(30.1f);
+  TEST_ASSERT_EQUAL_UINT8(100, fan.currentDuty());
+
+  fan.update(27.1f);  // keeps the lowest duty, not less
+  TEST_ASSERT_EQUAL_UINT8(20, fan.currentDuty());
+  TEST_ASSERT_TRUE(fan.isRunning());
+
+  fan.update(27.0f);
+  TEST_ASSERT_EQUAL_UINT8(0, fan.currentDuty());
+  TEST_ASSERT_FALSE(fan.isRunning());
+
+  fan.update(29.9f);
+  TEST_ASSERT_EQUAL_UINT8(0, fan.currentDuty());
+
+  fan.update(30.1f);  // every start gets the full-speed period
+  TEST_ASSERT_EQUAL_UINT8(100, fan.currentDuty());
+  fan.update(30.1f);
+  TEST_ASSERT_EQUAL_UINT8(20, fan.currentDuty());
 }
 
 void test_unreadable_temperature_runs_the_fan_flat_out() {
@@ -189,6 +220,7 @@ void test_requested_frequency_keeps_the_temperature_curve() {
   const FanConfig cfg = pwmConfig(FanMode::Proportional);
   FanController fan;
   fan.init(cfg);
+  fan.update(42.5f);  // the full-speed period of the start
   fan.requestPwm(40000);
   fan.update(42.5f);
   TEST_ASSERT_EQUAL_UINT32(168000000 / 40000 - 1, TIM8->ARR);
@@ -235,6 +267,7 @@ int main() {
   RUN_TEST(test_pwm_init_runs_complementary_output_at_25khz_off);
   RUN_TEST(test_slow_timer_gets_a_prescaler_that_fits_16_bits);
   RUN_TEST(test_proportional_curve);
+  RUN_TEST(test_running_fan_stops_only_below_the_hysteresis);
   RUN_TEST(test_unreadable_temperature_runs_the_fan_flat_out);
   RUN_TEST(test_threshold_mode_has_hysteresis);
   RUN_TEST(test_set_duty_clamps_and_tracks_running);
