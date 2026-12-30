@@ -22,11 +22,13 @@
 #include <regex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "mavlink.h"  // NOLINT(build/include_subdir) -- mavgen's flat vendored layout
 #include "rclcpp/rclcpp.hpp"
 #include "rosbot_mavlink_bridge/boot_text.hpp"
 #include "rosbot_mavlink_bridge/diagnostics_mapper.hpp"
+#include "rosbot_mavlink_bridge/emc_settings.hpp"
 #include "rosbot_mavlink_bridge/firmware_id_check.hpp"
 #include "rosbot_mavlink_bridge/timesync_estimator.hpp"
 #include "rosbot_mavlink_bridge/transport/transport_interface.hpp"
@@ -91,6 +93,9 @@ private:
   void saveImuCalibrationCb(
     const std::shared_ptr<std_srvs::srv::Trigger::Request> req,
     std::shared_ptr<std_srvs::srv::Trigger::Response> res);
+  void declareEmcSettings();
+  rcl_interfaces::msg::SetParametersResult onSetParameters(
+    const std::vector<rclcpp::Parameter> & parameters);
   void calibrationSessionCb(
     std::uint8_t action,
     std::shared_ptr<std_srvs::srv::Trigger::Response> res);
@@ -156,6 +161,11 @@ private:
   bool calib_seen_ = false;
   mavlink_rosbot_imu_calibration_t calib_last_{};
   int calib_ack_result_ = -1;
+
+  std::unique_ptr<EmcSettings> emc_;  // ROSbot XL only
+  std::uint32_t last_uptime_ms_ = 0;  // RX thread only
+  rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr emc_param_cb_;
+  rclcpp::TimerBase::SharedPtr emc_timer_;
 
   rclcpp::TimerBase::SharedPtr heartbeat_timer_;
   rclcpp::TimerBase::SharedPtr timesync_timer_;

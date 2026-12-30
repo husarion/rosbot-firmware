@@ -174,6 +174,7 @@ Layers, bottom-up:
 | dir | role |
 |---|---|
 | `battery/` | `BatteryInterface` + `BatteryAdc` (rosbot battery via ADC) + `SocEstimator` (rosbot_xl: coulomb counting corrected by load-compensated OCV with a curve measured on the XL pack, so percentage does not jump under load; rosbot: its own pack curve, `kRosbot3`, through a low-pass filter, as there is no current measurement; the reading is raised by `soc_offset_v` (0.2 V) and looked up on `kRosbot3Display`, its top half compressed, see `docs/rosbot3-battery-ocv.md` "In the robot") |
+| `emc/` | Ids and limits of the EMC test settings, host-tested — see "EMC test settings" under "Patterns" |
 | `boot_option/` | `resolveBootAction()` — classifies the power-on button gesture (tap vs 3 s hold) into "change transport" / "calibrate IMU" / nothing, owns the confirmation LEDs — see "IMU calibration" under "Patterns" |
 | `comm_manager/` | `CommunicationManager` — chooses primary vs diagnostic transport at boot, driven by `boot_option`'s decision |
 | `ethernet/` | rosbot_xl network bring-up: `ethernet::begin()` (static IP, lwIP task, link checks) + vendored `ethernetif` (ST/Husarion, LAN9303); `include/lwipopts.h` holds the lwIP options |
@@ -725,6 +726,26 @@ board, Ethernet). Modules expose counters only through getters
 (`I2c::recoveries()`, `RangeVl53l0x::timeouts()`, `ImuInterface::readErrors()`,
 `MotorArray::faultEvents()`, `MavlinkNode::txDropped()/rxErrors()`), so the
 library layer does not depend on diagnostics.
+
+### EMC test settings (rosbot_xl)
+
+`COMMAND_LONG` `MAV_CMD_USER_5`: `param1` = setting (`emc::Id`), `param2` =
+value (0 = default), `param3` = request number, echoed in the ACK's `progress`
+so that the bridge can drop a late ACK. `result_param2` is the value in use.
+User side: ROS_API.md. Limits are in `lib/emc/emc_settings.hpp`; the
+hardware side is `applyEmcSetting()` in `src/rosbot_xl/mavlink_entities.cpp`.
+
+- The LED clock and the fan PWM are only requested from the `Link` task (an
+  atomic); the task that owns the hardware applies them between frames / in
+  the next `update()`. `-1` runs the fan at 100 %; no value slows it down.
+- Motor PWM changes under the `MotorArray` mutex and only at rest. A braked
+  wheel is held by `compare == period` and `MotorHiZ::setMode()` does nothing
+  while the mode stays the same, so `PwmOutput::setFrequency()` has to scale
+  the compare value with the period, or the brake would start switching.
+- The bridge owns the settings: it repeats all four, defaults included, after
+  every (re)connection and when the MCU uptime goes back. That runs without
+  blocking. Setting a parameter blocks the executor, and with it
+  `_motors/cmd`, for at most 150 ms (wheel command timeout: 300 ms).
 
 ### lwIP ownership (rosbot_xl)
 
@@ -1358,6 +1379,7 @@ The bridge turns `time_boot_us` into ROS time with `wall = mcu + offset`
 | `battery` status/presence, `battery/charger_type` (rosbot_xl) | `ROSBOT_POWER_SUPPLY` (11005) | with each `BATTERY_STATUS` | bridge wall clock |
 | `_mcu_id` (service) | `COMMAND_LONG(MAV_CMD_USER_1)` → `ROSBOT_MCU_ID` (11020) | — | — |
 | `_power_board_info` (service, rosbot_xl) | `COMMAND_LONG(MAV_CMD_USER_3)` → `ROSBOT_POWER_BOARD` (11021) | — | — |
+| `emc.*` (parameters, rosbot_xl) | `COMMAND_LONG(MAV_CMD_USER_5)` → `COMMAND_ACK` | — | — |
 
 ### Bridge package
 

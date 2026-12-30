@@ -40,6 +40,10 @@ class PwmOutput {
   // Starts the timer at 0 % duty.
   void init(uint32_t frequency_hz);
 
+  // Changes the frequency of a running output and keeps the duty: a brake
+  // held at 100 % must not start switching.
+  void setFrequency(uint32_t frequency_hz);
+
   // Timer ticks per period (ARR + 1); compare() == period() is 100 %.
   uint32_t period() const { return period_; }
 
@@ -48,6 +52,9 @@ class PwmOutput {
 
  private:
   volatile uint32_t& ccr() const;
+  uint32_t prescalerFor(uint32_t period_cycles) const {
+    return period_cycles / 0x10000U + 1U;
+  }
 
   PwmConfig cfg_;
   uint32_t period_ = 0;

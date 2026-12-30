@@ -30,9 +30,17 @@ void test_exact_and_saturating_dividers() {
   TEST_ASSERT_EQUAL_UINT8(7, platform::spiBaudRateBits(42000000, 1000));
 }
 
+void test_clock_in_use() {
+  TEST_ASSERT_EQUAL_UINT32(2625000, platform::spiClockHz(42000000, 4000000));
+  TEST_ASSERT_EQUAL_UINT32(656250, platform::spiClockHz(42000000, 1000000));
+  TEST_ASSERT_EQUAL_UINT32(328125, platform::spiClockHz(42000000, 328125));
+  TEST_ASSERT_EQUAL_UINT32(5250000, platform::spiClockHz(42000000, 5250000));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_led_strip_gets_arduino_divider);
   RUN_TEST(test_exact_and_saturating_dividers);
+  RUN_TEST(test_clock_in_use);
   return UNITY_END();
 }

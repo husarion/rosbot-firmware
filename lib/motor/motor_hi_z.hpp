@@ -61,6 +61,7 @@ class MotorHiZ : public MotorInterface {
   void setVelocity(float vel) override;
   void brake() override;
   void setNeutral() override;
+  void setPwmFrequency(uint32_t hz) override { pwm_.setFrequency(hz); }
 
   MotorData getData() const override;
   const char* name() const override { return cfg_.frame_id; }

@@ -32,6 +32,7 @@ constexpr std::size_t kMaxFrame = MAVLINK_MAX_PACKET_LEN;
 // that never answers has had a fair chance), then 1 Hz.
 constexpr std::chrono::milliseconds kTimesyncFastPeriod{200};
 constexpr std::chrono::seconds kTimesyncPeriod{1};
+constexpr std::chrono::milliseconds kEmcPollPeriod{100};
 constexpr std::size_t kTimesyncFastSamples = 5;
 constexpr std::size_t kTimesyncFastRequests = 25;
 
@@ -72,6 +73,9 @@ BridgeNode::BridgeNode(
     this->declare_parameter<std::string>("expected_firmware_sha256", ""),
     this->declare_parameter<std::vector<std::string>>(
       "official_power_board_sha256", std::vector<std::string>{}));
+
+  // The strip is what tells the ROSbot XL configuration from ROSbot 3.
+  if (enable_led_strip_) {declareEmcSettings();}
 
   if (!transport_->open()) {
     RCLCPP_FATAL(this->get_logger(),
@@ -156,6 +160,11 @@ BridgeNode::BridgeNode(
       [this]() {heartbeatTimer();});
   timesync_timer_ = this->create_wall_timer(kTimesyncFastPeriod,
       [this]() {timesyncTimer();});
+
+  if (emc_) {
+    emc_timer_ = this->create_wall_timer(kEmcPollPeriod,
+        [this]() {if (peer_alive_.load()) {emc_->poll();}});
+  }
 
   rx_running_.store(true);
   rx_thread_ = std::thread(&BridgeNode::rxLoop, this);
@@ -342,6 +351,7 @@ void BridgeNode::onHeartbeat(const mavlink_message_t & msg)
     time_synced_.store(false);
     timesync_two_way_samples_.store(0);
     timesync_requests_.store(0);
+    if (emc_) {emc_->onConnected();}
   }
 }
 
@@ -638,6 +648,12 @@ void BridgeNode::onRosbotDiagnostics(const mavlink_message_t & msg)
   mavlink_msg_rosbot_diagnostics_decode(&msg, &d);
   const rclcpp::Time now = this->now();
   auto out = diagnostics_mapper_->map(d, now.nanoseconds());
+  if (emc_) {
+    // A reboot shorter than the heartbeat timeout shows only here.
+    if (d.uptime_ms < last_uptime_ms_) {emc_->onConnected();}
+    last_uptime_ms_ = d.uptime_ms;
+    if (const auto emc = emc_->status(diagnostics_hardware_id_)) {out.status.push_back(*emc);}
+  }
   if (firmware_id_seen_) {
     out.status.push_back(firmware_id_->status(diagnostics_hardware_id_));
   }
@@ -686,10 +702,13 @@ void BridgeNode::onFirmwareId(const mavlink_message_t & msg)
 
 void BridgeNode::onCommandAck(const mavlink_message_t & msg)
 {
-  // MCU_ID retries on timeout rather than tracking ACKs; only the
-  // calibration save needs the verdict the ACK carries.
+  // MCU_ID retries on timeout rather than tracking ACKs.
   mavlink_command_ack_t ack;
   mavlink_msg_command_ack_decode(&msg, &ack);
+  if (ack.command == MAV_CMD_USER_5 && emc_) {
+    emc_->onAck(ack.progress, ack.result, ack.result_param2);
+    return;
+  }
   if (ack.command != MAV_CMD_USER_2) {return;}
   {
     std::lock_guard<std::mutex> lk(calib_mutex_);
@@ -910,6 +929,69 @@ void BridgeNode::calibrationSessionCb(
   res->success = ack == MAV_RESULT_ACCEPTED;
   res->message = ack < 0 ? "{\"result\": \"no_ack\"}" :
     (res->success ? "{\"result\": \"ok\"}" : "{\"result\": \"rejected\"}");
+}
+
+void BridgeNode::declareEmcSettings()
+{
+  emc_ = std::make_unique<EmcSettings>(
+    [this](std::uint8_t id, std::int64_t value, std::uint8_t request) {
+      mavlink_message_t cmd;
+      mavlink_msg_command_long_pack(bridge_sysid_, bridge_compid_, &cmd,
+                                    mcu_sysid_, mcu_compid_, MAV_CMD_USER_5,
+                                    /*confirmation=*/0, id, static_cast<float>(value),
+                                    request, 0, 0, 0, 0);
+      sendMavlink(cmd);
+    },
+    [this](EmcSettings::Level level, const std::string & text) {
+      switch (level) {
+        case EmcSettings::Level::kDebug:
+          RCLCPP_DEBUG(this->get_logger(), "%s", text.c_str());
+          break;
+        case EmcSettings::Level::kInfo:
+          RCLCPP_INFO(this->get_logger(), "%s", text.c_str());
+          break;
+        case EmcSettings::Level::kWarn:
+          RCLCPP_WARN(this->get_logger(), "%s", text.c_str());
+          break;
+      }
+    });
+
+  static constexpr std::array<const char *, EmcSettings::kCount> kDescriptions{
+    "EMC test: LED strip clock [Hz], 328125..5250000; -1 = strip off; 0 = default",
+    "EMC test: motor PWM [Hz], 10000..40000, only at standstill; 0 = default",
+    "EMC test: fan PWM [Hz], 20000..40000; -1 = full speed without PWM; 0 = default",
+    "EMC test: MCU pin edges, 1 medium, 2 high, 3 very high, only at standstill; 0 = default"};
+  for (std::size_t i = 0; i < EmcSettings::kCount; ++i) {
+    rcl_interfaces::msg::ParameterDescriptor descriptor;
+    descriptor.description = kDescriptions[i];
+    emc_->setInitial(
+      i, this->declare_parameter<std::int64_t>(EmcSettings::kNames[i], 0, descriptor));
+  }
+  // After the declarations, which would run it too.
+  emc_param_cb_ = this->add_on_set_parameters_callback(
+    [this](const std::vector<rclcpp::Parameter> & p) {return onSetParameters(p);});
+}
+
+rcl_interfaces::msg::SetParametersResult BridgeNode::onSetParameters(
+  const std::vector<rclcpp::Parameter> & parameters)
+{
+  rcl_interfaces::msg::SetParametersResult result;
+  result.successful = true;
+  const rclcpp::Parameter * change = nullptr;
+  for (const auto & p : parameters) {
+    if (!EmcSettings::indexOf(p.get_name())) {continue;}
+    if (change != nullptr) {
+      result.successful = false;
+      result.reason = "change one emc.* parameter per call";
+      return result;
+    }
+    change = &p;
+  }
+  if (change != nullptr) {
+    result.reason = emc_->set(*EmcSettings::indexOf(change->get_name()), change->as_int());
+    result.successful = result.reason.empty();
+  }
+  return result;
 }
 
 }  // namespace rosbot_mavlink_bridge

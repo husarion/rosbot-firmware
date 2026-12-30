@@ -198,6 +198,7 @@ void ledStripTask(void* p) {
   while (true) {
     TickType_t now = xTaskGetTickCount();
 
+    g_led_strip.applyClockRequest();
     if (xQueueReceive(led_strip_queue, &frame, 0) == pdTRUE) {
       g_led_strip.setFromRGB8(frame.rgb_data, frame.pixel_count);
       g_led_strip.show();

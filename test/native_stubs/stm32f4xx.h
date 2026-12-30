@@ -165,6 +165,7 @@ inline ADC_Common_TypeDef fake_adc_common;
 #define ADC_CCR_ADCPRE_Pos 16U
 #define ADC_CCR_ADCPRE (0x3UL << 16)
 #define TIM_CR1_CEN (1UL << 0)
+#define TIM_CR1_UDIS (1UL << 1)
 #define TIM_CR1_ARPE (1UL << 7)
 #define TIM_EGR_UG (1UL << 0)
 #define TIM_CCMR1_OC1PE (1UL << 3)

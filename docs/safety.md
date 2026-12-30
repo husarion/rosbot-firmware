@@ -48,6 +48,16 @@ zeros), so the first two never race. 200 ms in the firmware would leave
 trip needs the command released. 300 ms in the mux would add 8 cm of travel
 at 0.8 m/s after every lost source.
 
+## EMC test settings
+
+The `emc.*` parameters of ROSbot XL (see [ROS_API.md](../ROS_API.md)) can
+change the motor PWM frequency and pin edges at standstill. Every test result
+above was measured with the defaults (20 kHz) and does not cover other values;
+the overcurrent stop in particular was measured at 20 kHz only. Without load the
+motor current reads about 0.04 A lower at 10 kHz and 0.08 A higher at 40 kHz
+(ROSbot XL 2026-12-30, limit 2.0 A); under load it is not known. The bridge restores the
+defaults when it restarts and reports active settings as a warning.
+
 ## Known gaps
 
 Planned as separate changes:

@@ -63,7 +63,7 @@ void PwmOutput::init(uint32_t frequency_hz) {
 
   // Same PSC/ARR choice as the Arduino HardwareTimer it replaces.
   const uint32_t period_cycles = timerClockHz(tim) / frequency_hz;
-  const uint32_t prescaler = period_cycles / 0x10000U + 1U;
+  const uint32_t prescaler = prescalerFor(period_cycles);
   period_ = period_cycles / prescaler;
 
   tim->CR1 = TIM_CR1_ARPE;
@@ -83,6 +83,23 @@ void PwmOutput::init(uint32_t frequency_hz) {
   // Arduino's pin map puts a pull-up on these timer pins; kept for parity.
   cfg_.pin.setAsAlternate(cfg_.af, Pull::kUp);
   tim->CR1 |= TIM_CR1_CEN;
+}
+
+void PwmOutput::setFrequency(uint32_t frequency_hz) {
+  TIM_TypeDef* tim = cfg_.timer;
+  const uint32_t period_cycles = timerClockHz(tim) / frequency_hz;
+  const uint32_t prescaler = prescalerFor(period_cycles);
+  const uint32_t period = period_cycles / prescaler;
+  const uint32_t compare =
+      static_cast<uint32_t>(uint64_t{ccr()} * period / period_);
+
+  // UDIS: the timer loads the three preload registers in the same period.
+  tim->CR1 |= TIM_CR1_UDIS;
+  tim->PSC = prescaler - 1U;
+  tim->ARR = period - 1U;
+  ccr() = compare;
+  period_ = period;
+  tim->CR1 &= ~TIM_CR1_UDIS;
 }
 
 void PwmOutput::setCompare(uint32_t ticks) const { ccr() = ticks; }

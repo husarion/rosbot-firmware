@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include "pin.hpp"
 #include "stm32f4xx_hal.h"
 
@@ -36,6 +38,8 @@ struct FanConfig {
   int8_t temp_low = 35;            // °C — fan off at or below
   int8_t temp_high = 50;           // °C — fan 100% at or above
   uint8_t duty_min = 0;            // % — Proportional duty just above temp_low
+  uint8_t hysteresis = 0;  // °C — Proportional: a running fan stops this far
+                           // below temp_low
 };
 
 // ─── Class ───────────────────────────────────────────────────────────
@@ -50,14 +54,33 @@ class FanController {
 
   // Keeps a pointer to config, so it must outlive the controller.
   void init(const FanConfig& config);
+  // Call once per second: a Proportional fan starts with one period at 100 %,
+  // because the lowest duty may not overcome the friction at standstill.
   void update(float temp);
   void setDuty(uint8_t duty);
   void stop();
+
+  // EMC test setting, from any task, applied by the next update():
+  // 0 = configured frequency, kConstantOn = 100 % without PWM. The
+  // temperature curve keeps the duty otherwise.
+  static constexpr int32_t kConstantOn = -1;
+  void requestPwm(int32_t hz) {
+    pwm_request_.store(hz, std::memory_order_relaxed);
+  }
+  bool hasPwm() const {
+    return initialized_ && config_->mode != FanMode::AlwaysOn;
+  }
 
   uint8_t currentDuty() const { return current_duty_; }
   bool isRunning() const { return running_; }
 
  private:
+  struct TimeBase {
+    uint32_t psc;
+    uint32_t arr;
+  };
+  TimeBase timeBaseFor(uint32_t frequency_hz) const;
+  void applyPwmRequest();
   void configureTimeBase();
   void configureGpio();
   void configureChannel();
@@ -73,6 +96,8 @@ class FanController {
 
   const FanConfig* config_ = nullptr;
   TIM_HandleTypeDef htim_{};
+  std::atomic<int32_t> pwm_request_{0};
+  int32_t pwm_ = 0;
   uint8_t current_duty_ = 0;
   bool running_ = false;
   bool initialized_ = false;

@@ -15,6 +15,7 @@
 #include <unity.h>
 
 #include <cstring>
+#include <initializer_list>
 
 // lib/platform is not built for env:native (clock.cpp needs the real HAL),
 // so the unit under test is compiled into this TU.
@@ -101,6 +102,28 @@ void test_pin_is_af_with_pullup() {
   TEST_ASSERT_EQUAL_HEX32(0x9UL << 4, gpiof->AFR[1]);
 }
 
+void test_frequency_change_keeps_the_duty() {
+  for (TIM_TypeDef* tim : {TIM14, TIM10}) {  // APB1, APB2
+    const uint32_t clock = platform::timerClockHz(tim);
+    platform::PwmOutput pwm({platform::Pin(platform::Port::F, 9), tim, 1, 9});
+    pwm.init(20000);
+    for (uint32_t hz : {10000u, 40000u, 20000u}) {
+      pwm.setCompare(pwm.period());
+      pwm.setFrequency(hz);
+      TEST_ASSERT_EQUAL_UINT32(clock / hz, pwm.period());
+      TEST_ASSERT_EQUAL_UINT32(pwm.period() - 1, tim->ARR);
+      TEST_ASSERT_EQUAL_UINT32(pwm.period(), tim->CCR1);
+    }
+    pwm.setCompare(pwm.period() / 4);
+    pwm.setFrequency(10000);
+    TEST_ASSERT_EQUAL_UINT32(pwm.period() / 4, tim->CCR1);
+    pwm.setCompare(0);
+    pwm.setFrequency(40000);
+    TEST_ASSERT_EQUAL_UINT32(0, tim->CCR1);
+    TEST_ASSERT_EQUAL_HEX32(TIM_CR1_ARPE | TIM_CR1_CEN, tim->CR1);
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_timer_clock_doubles_divided_apb);
@@ -109,5 +132,6 @@ int main() {
   RUN_TEST(test_low_frequency_uses_prescaler_like_arduino);
   RUN_TEST(test_channel_three_uses_ccmr2_and_ccr3);
   RUN_TEST(test_pin_is_af_with_pullup);
+  RUN_TEST(test_frequency_change_keeps_the_duty);
   return UNITY_END();
 }

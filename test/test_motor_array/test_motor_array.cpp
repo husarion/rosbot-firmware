@@ -25,6 +25,8 @@ uint32_t s_micros = 0;
 struct FakeMotor : MotorInterface {
   float target = 0.0f;
   bool moving = false;
+  float speed = 0.0f;
+  uint32_t pwm_hz = 0;
 
   void init() override {}
   void update(float, bool move) override {
@@ -35,6 +37,13 @@ struct FakeMotor : MotorInterface {
   void setVelocity(float vel) override { target = vel; }
   void brake() override { target = 0.0f; }
   void setNeutral() override { brake(); }
+  void setPwmFrequency(uint32_t hz) override { pwm_hz = hz; }
+  MotorData getData() const override {
+    MotorData d;
+    d.velocity = speed;
+    d.target_velocity = target;
+    return d;
+  }
   const char* name() const override { return "fake"; }
 };
 
@@ -280,6 +289,24 @@ void test_power_board_lock_needs_a_zero_command_after_release() {
   TEST_ASSERT_TRUE(r.moving());
 }
 
+void test_pwm_frequency_changes_only_at_rest() {
+  Rig r;
+  r.run(20, kZero);
+  TEST_ASSERT_TRUE(r.array.setPwmFrequency(30000));
+  for (const auto& m : r.m) TEST_ASSERT_EQUAL_UINT32(30000, m.pwm_hz);
+
+  r.run(20, kOneWheel);
+  TEST_ASSERT_FALSE(r.array.setPwmFrequency(40000));
+  r.run(20, kZero);
+  r.m[2].speed = -1.0f;  // still coasting
+  TEST_ASSERT_FALSE(r.array.setPwmFrequency(40000));
+  for (const auto& m : r.m) TEST_ASSERT_EQUAL_UINT32(30000, m.pwm_hz);
+
+  r.m[2].speed = 0.1f;  // resting on an encoder edge
+  TEST_ASSERT_TRUE(r.array.setPwmFrequency(40000));
+  for (const auto& m : r.m) TEST_ASSERT_EQUAL_UINT32(40000, m.pwm_hz);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_boot_needs_a_zero_command_first);
@@ -298,5 +325,6 @@ int main() {
   RUN_TEST(test_supply_hysteresis);
   RUN_TEST(test_supply_may_come_up_within_2_s_of_boot);
   RUN_TEST(test_power_board_lock_needs_a_zero_command_after_release);
+  RUN_TEST(test_pwm_frequency_changes_only_at_rest);
   return UNITY_END();
 }

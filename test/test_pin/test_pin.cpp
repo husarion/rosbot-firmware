@@ -160,6 +160,17 @@ void test_equality() {
   TEST_ASSERT_TRUE(a == b);
 }
 
+void test_speed_change_leaves_the_other_pins_alone() {
+  const platform::Pin pin(GPIOA_BASE + 5 * kPortStride, 9);  // PF9
+  GPIO_TypeDef* gpio = fakePort(5);
+  gpio->OSPEEDR = 0xFFFFFFFF;
+  gpio->MODER = 0x12345678;
+  pin.setSpeed(platform::Speed::kMedium);
+  TEST_ASSERT_EQUAL_HEX32(0xFFF7FFFF, gpio->OSPEEDR);
+  TEST_ASSERT_EQUAL_HEX32(0x12345678, gpio->MODER);
+  TEST_ASSERT_EQUAL_UINT32(0, fake_primask);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_output_sets_level_mode_and_clock);
@@ -174,5 +185,6 @@ int main() {
   RUN_TEST(test_open_drain_output_releases_line_before_driving_it);
   RUN_TEST(test_alternate_open_drain_sets_otyper);
   RUN_TEST(test_equality);
+  RUN_TEST(test_speed_change_leaves_the_other_pins_alone);
   return UNITY_END();
 }

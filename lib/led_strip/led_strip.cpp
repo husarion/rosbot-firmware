@@ -54,6 +54,23 @@ void LedStrip::sendStopFrame() {
 }
 
 void LedStrip::show() {
+  applyClockRequest();
+  if (clock_ != kClockOff) sendFrame();
+}
+
+void LedStrip::applyClockRequest() {
+  const int32_t request = clock_request_.load(std::memory_order_relaxed);
+  if (request == clock_ || transport_ == nullptr) return;
+  if (request == kClockOff) {
+    clear();
+    sendFrame();
+  } else {
+    transport_->setMaxHz(static_cast<uint32_t>(request));
+  }
+  clock_ = request;
+}
+
+void LedStrip::sendFrame() {
   sendStartFrame();
   for (uint8_t i = 0; i < num_leds; ++i) {
     transport_->transfer(brightness_[i] | 0xE0);

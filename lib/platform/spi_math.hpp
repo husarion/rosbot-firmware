@@ -27,4 +27,8 @@ constexpr uint8_t spiBaudRateBits(uint32_t pclk_hz, uint32_t max_hz) {
   return br;
 }
 
+constexpr uint32_t spiClockHz(uint32_t pclk_hz, uint32_t max_hz) {
+  return pclk_hz >> (spiBaudRateBits(pclk_hz, max_hz) + 1);
+}
+
 }  // namespace platform

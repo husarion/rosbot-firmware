@@ -68,6 +68,16 @@ class Pin {
     configure(kModeAlternate, pull, speed, af, /*open_drain=*/true);
   }
 
+  // Slew rate only; mode and level stay as they are.
+  void setSpeed(Speed speed) const {
+    const uint32_t shift2 = 2U * index_;
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    port()->OSPEEDR = (port()->OSPEEDR & ~(0b11UL << shift2)) |
+                      (static_cast<uint32_t>(speed) << shift2);
+    __set_PRIMASK(primask);
+  }
+
   void write(bool high) const { port()->BSRR = high ? mask() : (mask() << 16); }
   void set() const { write(true); }
   void reset() const { write(false); }
